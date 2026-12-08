@@ -216,12 +216,7 @@ function PickupManagement() {
     }
   }
 
-  const getNextAction = (status: PickupStatus) => {
-    if (status === 'Ready for Pickup') return 'Confirm Pickup'
-    if (status === 'Pending') return 'View Details'
-    if (status === 'Delayed') return 'View Details'
-    return 'View Details'
-  }
+  
 
   const handlePickupAction = (request: PickupRequest) => {
     if (request.status === 'Ready for Pickup') {

@@ -2,6 +2,7 @@
 import { Link } from 'react-router-dom'
 import {
   ShoppingBag,
+  ShoppingCart,
   Trash2,
   Plus,
   Minus,
@@ -43,18 +44,18 @@ function CartPage() {
             Discover beautiful furniture for your home.
           </p>
 
-         <Link
-  to="/cart"
-  className="header-icon-button cart-button"
-  aria-label={`Shopping cart, ${totalItems} items`}
->
-           <ShoppingCart size={21} />
+          <Link
+            to="/cart"
+            className="header-icon-button cart-button"
+            aria-label={`Shopping cart, ${totalItems} items`}
+          >
+            <ShoppingCart size={21} />
 
-         {totalItems > 0 && (
-       <span className="cart-count">
-      {totalItems}
-       </span>
-      )}
+            {totalItems > 0 && (
+              <span className="cart-count">
+                {totalItems}
+              </span>
+            )}
           </Link>
 
           <Link to="/" className="empty-cart-home">

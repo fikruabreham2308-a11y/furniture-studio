@@ -11,10 +11,6 @@ import {
   Moon,
   Sun,
   Globe,
-  Mail,
-  MessageSquare,
-  Smartphone,
-  Volume2,
   MapPin,
   Save,
   RotateCcw,
@@ -22,9 +18,10 @@ import {
   AlertCircle,
   ChevronRight,
   KeyRound,
-  LogOut,
   Monitor,
 } from 'lucide-react'
+
+import './DeliverySettings.css'
 
 import './DeliverySettings.css'
 

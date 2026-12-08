@@ -1,12 +1,12 @@
 
 import { useMemo, useState } from 'react'
+
 import {
   Search,
   Package,
   Truck,
   Clock,
   CheckCircle2,
-  MapPin,
   CalendarDays,
   Eye,
   Phone,
@@ -15,7 +15,8 @@ import {
   X,
   ClipboardList,
 } from 'lucide-react'
-import'./MyDeliveries.css'
+
+import './MyDeliveries.css'
 import DeliveryStatCard from '../components/DeliveryStatCard'
 
 import type {
@@ -114,18 +115,6 @@ const initialAssignments: DeliveryAssignment[] = [
     amount: 'ETB 320',
     status: 'Delivered',
   },
-]
-
-const statusOptions: DeliveryStatus[] = [
-  'All' as DeliveryStatus,
-  'Assigned',
-  'Accepted',
-  'Pending',
-  'Picked Up',
-  'In Transit',
-  'Arrived',
-  'Delivered',
-  'Failed',
 ]
 
 function MyDeliveries() {
@@ -282,7 +271,6 @@ function MyDeliveries() {
 
   return (
     <div className="my-deliveries-page">
-
       {/* PAGE HEADER */}
 
       <div className="my-deliveries-header">
@@ -342,7 +330,6 @@ function MyDeliveries() {
       {/* DELIVERY LIST */}
 
       <section className="my-deliveries-container">
-
         <div className="my-deliveries-section-heading">
           <div>
             <h3>Delivery Assignments</h3>
@@ -401,7 +388,6 @@ function MyDeliveries() {
         {/* DELIVERY CARDS */}
 
         <div className="my-deliveries-list">
-
           {filteredAssignments.length > 0 ? (
             filteredAssignments.map((delivery) => {
               const actionLabel = getNextActionLabel(delivery.status)
@@ -411,9 +397,7 @@ function MyDeliveries() {
                   className="my-delivery-card"
                   key={delivery.id}
                 >
-
                   <div className="my-delivery-card-top">
-
                     <div className="my-delivery-order">
                       <div className="my-delivery-order-icon">
                         <Package size={19} />
@@ -433,7 +417,6 @@ function MyDeliveries() {
                       <span />
                       {delivery.status}
                     </span>
-
                   </div>
 
                   <div className="my-delivery-seller">
@@ -459,7 +442,6 @@ function MyDeliveries() {
                   </div>
 
                   <div className="my-delivery-route">
-
                     <div className="my-delivery-route-point">
                       <span className="route-dot pickup-dot" />
 
@@ -481,11 +463,9 @@ function MyDeliveries() {
                         <strong>{delivery.destination}</strong>
                       </div>
                     </div>
-
                   </div>
 
                   <div className="my-delivery-card-footer">
-
                     <div className="my-delivery-customer">
                       <span>Customer</span>
                       <strong>{delivery.customer}</strong>
@@ -500,11 +480,9 @@ function MyDeliveries() {
                       <span>Delivery Fee</span>
                       <strong>{delivery.amount}</strong>
                     </div>
-
                   </div>
 
                   <div className="my-delivery-card-actions">
-
                     <button
                       type="button"
                       className="my-delivery-view-btn"
@@ -537,9 +515,7 @@ function MyDeliveries() {
                         <ArrowRight size={15} />
                       </button>
                     )}
-
                   </div>
-
                 </article>
               )
             })
@@ -554,9 +530,7 @@ function MyDeliveries() {
               </p>
             </div>
           )}
-
         </div>
-
       </section>
 
       {/* DELIVERY DETAILS MODAL */}
@@ -570,7 +544,6 @@ function MyDeliveries() {
             className="my-delivery-modal"
             onClick={(event) => event.stopPropagation()}
           >
-
             <div className="my-delivery-modal-header">
               <div>
                 <span>DELIVERY DETAILS</span>
@@ -587,7 +560,6 @@ function MyDeliveries() {
             </div>
 
             <div className="my-delivery-modal-content">
-
               <div className="my-delivery-modal-status">
                 <span>Current Status</span>
 
@@ -662,7 +634,6 @@ function MyDeliveries() {
                   <strong>{selectedDelivery.amount}</strong>
                 </div>
               </div>
-
             </div>
 
             <div className="my-delivery-modal-footer">
@@ -687,11 +658,9 @@ function MyDeliveries() {
                 </button>
               )}
             </div>
-
           </div>
         </div>
       )}
-
     </div>
   )
 }

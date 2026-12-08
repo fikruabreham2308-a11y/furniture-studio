@@ -1,7 +1,7 @@
 
 import { useMemo, useState } from 'react'
 import {
-  BarChart3,
+  
   TrendingUp,
   ClipboardCheck,
   ShoppingBag,

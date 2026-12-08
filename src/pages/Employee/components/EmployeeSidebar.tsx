@@ -42,7 +42,7 @@ const menuItems: {
   { label: 'Settings', icon: Settings },
 ]
 
-interface EmployeeSidebarPropsExtended extends EmployeeSidebarProps {}
+
 
 function EmployeeSidebar({
   activeSection,

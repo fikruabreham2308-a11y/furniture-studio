@@ -7,7 +7,7 @@ import {
   Navigation,
   Route,
   Truck,
-  Package,
+ 
   Store,
   UserRound,
   Phone,
@@ -17,9 +17,9 @@ import {
   X,
   ExternalLink,
   LocateFixed,
-  ArrowRight,
+ 
   CheckCircle2,
-  AlertCircle,
+
   Filter,
   Layers,
   Compass,
@@ -298,10 +298,7 @@ function RouteLocation() {
     (route) => route.status === 'Delivered',
   ).length
 
-  const totalPickupStops = routes.reduce(
-    (total, route) => total + route.pickups.length,
-    0,
-  )
+  
 
   const pendingPickupStops = routes.reduce(
     (total, route) =>

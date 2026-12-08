@@ -4,7 +4,6 @@ import {
   ShoppingBag,
   Clock,
   CheckCircle,
-  Truck,
   Search,
   Eye,
   Package,

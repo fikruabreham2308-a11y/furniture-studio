@@ -12,7 +12,7 @@ import {
   Minus,
   Filter,
   ChevronDown,
-  Armchair,
+  
   Tag,
   CalendarDays,
   Boxes,

@@ -3,10 +3,7 @@ import { useMemo, useState } from 'react'
 import {
   Wallet,
   TrendingUp,
-  TrendingDown,
   CalendarDays,
-  ArrowUpRight,
-  ArrowDownRight,
   Download,
   Search,
   Filter,
@@ -19,9 +16,7 @@ import {
   X,
   CreditCard,
   Banknote,
-  Building2,
   ChevronDown,
-  ChartNoAxesCombined,
 } from 'lucide-react'
 
 import './DeliveryEarnings.css'

@@ -18,7 +18,6 @@ import {
   Navigation,
   ClipboardCheck,
   Store,
-  CircleCheck,
   XCircle,
 } from 'lucide-react'
 

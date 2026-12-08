@@ -10,9 +10,9 @@ import {
   ShoppingBag,
   CalendarCheck,
   TrendingUp,
-  User,
+
   Activity,
-  Timer,
+  
 } from 'lucide-react'
 import './EmployeeOverview.css'
 

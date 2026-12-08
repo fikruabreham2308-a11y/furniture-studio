@@ -206,7 +206,7 @@ function DeliveryOverview() {
 
         <DeliveryStatCard
           title="Completed Deliveries"
-          value="186"
+          value={completedDeliveries}
           icon={CheckCircle2}
           trend="up"
           trendValue="+18%"

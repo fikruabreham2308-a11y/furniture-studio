@@ -58,7 +58,6 @@ import {
   getDocs,
   doc,
   setDoc,
-  deleteDoc,
   serverTimestamp,
 } from 'firebase/firestore'
 
@@ -66,7 +65,6 @@ import {
   ref,
   uploadBytes,
   getDownloadURL,
-  deleteObject,
 } from 'firebase/storage'
 
 import { auth, db, storage } from '../config/firebase'
@@ -232,9 +230,8 @@ function SellerDashboard() {
   const [inventoryStocks, setInventoryStocks] = useState<Record<number, number>>({})
   const [editingStockId, setEditingStockId] = useState<number | null>(null)
   const [stockInput, setStockInput] = useState('')
-  const [loadingProducts, setLoadingProducts] = useState(true)
- const [productsError, setProductsError] = useState('')
-
+ const [, setLoadingProducts] = useState(true)
+const [, setProductsError] = useState('')
 
 
   // LOAD SELLER PRODUCTS FROM FIREBASE

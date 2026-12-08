@@ -8,7 +8,6 @@ import {
   Package,
   Truck,
   CalendarDays,
-  Clock,
   MapPin,
   UserRound,
   Phone,

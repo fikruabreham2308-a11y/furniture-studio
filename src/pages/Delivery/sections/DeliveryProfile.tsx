@@ -1,5 +1,6 @@
 
 import { useState } from 'react'
+
 import {
   UserRound,
   Mail,
@@ -16,7 +17,6 @@ import {
   Edit3,
   Save,
   X,
-  Camera,
   CheckCircle2,
   BadgeCheck,
   Hash,

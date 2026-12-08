@@ -104,8 +104,12 @@ function DeliveryHeader({
           <Menu size={22} />
         </button>
 
-        
+        <div className="delivery-header-page-info">
+          <h2>{activeSection}</h2>
+          <p>{sectionDescriptions[activeSection]}</p>
         </div>
+      </div>
+
       {/* CENTER: SEARCH */}
 
       <form
