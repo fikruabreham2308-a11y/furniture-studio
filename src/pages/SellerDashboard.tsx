@@ -1,0 +1,2138 @@
+
+
+import {
+  useState,
+  useEffect,
+  type FormEvent,
+  type ChangeEvent,
+} from 'react'
+
+import { useNavigate } from 'react-router-dom'
+
+import {
+  LayoutDashboard,
+  Moon,
+  Sun,
+  Package,
+  PlusCircle,
+  ShoppingBag,
+  Warehouse,
+  ChartNoAxesCombined,
+  Wallet,
+  FileBarChart,
+  Settings,
+  LogOut,
+  Menu,
+  X,
+  Bell,
+  Search,
+  ArrowUpRight,
+  TrendingUp,
+  Clock3,
+  Sofa,
+  ChevronDown,
+  CircleDollarSign,
+  Users,
+  CalendarDays,
+  BarChart3,
+  UploadCloud,
+  Trash2,
+  Eye,
+  Star,
+  CheckCircle2,
+  ImagePlus,
+  Pencil,
+  Save,
+  MapPin,
+  Mail,
+  Phone,
+  AlertTriangle,
+  Download,
+  PackageCheck,
+} from 'lucide-react'
+
+import {
+  collection,
+  query,
+  where,
+  getDocs,
+  doc,
+  setDoc,
+  deleteDoc,
+  serverTimestamp,
+} from 'firebase/firestore'
+
+import {
+  ref,
+  uploadBytes,
+  getDownloadURL,
+  deleteObject,
+} from 'firebase/storage'
+
+import { auth, db, storage } from '../config/firebase'
+
+import { logoutUser } from '../services/authService'
+
+import type { Product } from '../types'
+
+import './SellerDashboard.css'
+
+
+// TYPES
+type OrderStatus = 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled'
+
+interface SellerOrder {
+  id: string
+  customer: string
+  product: string
+  date: string
+  amount: number
+  status: OrderStatus
+}
+
+interface ProductFormData {
+  name: string
+  category: string
+  subcategory: string
+  price: string
+  description: string
+  badge: string
+  isFeatured: boolean
+  image: string
+}
+
+interface StoreForm {
+  storeName: string
+  description: string
+  email: string
+  phone: string
+  location: string
+}
+
+// NAVIGATION
+const navigation = [
+  { name: 'Dashboard', icon: LayoutDashboard },
+  { name: 'My Products', icon: Package },
+  { name: 'Add New Product', icon: PlusCircle },
+  { name: 'My Orders', icon: ShoppingBag },
+  { name: 'Inventory', icon: Warehouse },
+  { name: 'Sales & Analytics', icon: ChartNoAxesCombined },
+]
+
+const businessNavigation = [
+  { name: 'Earnings', icon: Wallet },
+  { name: 'Reports', icon: FileBarChart },
+  { name: 'Store Settings', icon: Settings },
+]
+
+// SAMPLE SALES
+const weeklySales = [
+  { day: 'Mon', value: 42 },
+  { day: 'Tue', value: 65 },
+  { day: 'Wed', value: 48 },
+  { day: 'Thu', value: 82 },
+  { day: 'Fri', value: 58 },
+  { day: 'Sat', value: 95 },
+  { day: 'Sun', value: 72 },
+]
+
+// SAMPLE ORDERS
+const initialOrders: SellerOrder[] = [
+  {
+    id: '#FS-2041',
+    customer: 'Abebe Kebede',
+    product: 'Modern Lounge Chair',
+    date: 'Today, 09:30 AM',
+    amount: 8500,
+    status: 'Processing',
+  },
+  {
+    id: '#FS-2040',
+    customer: 'Sara Alemu',
+    product: 'Oak Dining Table',
+    date: 'Yesterday',
+    amount: 18500,
+    status: 'Shipped',
+  },
+  {
+    id: '#FS-2039',
+    customer: 'Dawit Tadesse',
+    product: 'Luxury Table Lamp',
+    date: 'Nov 18, 2026',
+    amount: 3200,
+    status: 'Delivered',
+  },
+  {
+    id: '#FS-2038',
+    customer: 'Mekdes Haile',
+    product: 'Minimalist Bookshelf',
+    date: 'Nov 17, 2026',
+    amount: 7200,
+    status: 'Delivered',
+  },
+]
+
+const initialFormData: ProductFormData = {
+  name: '',
+  category: '',
+  subcategory: '',
+  price: '',
+  description: '',
+  badge: '',
+  isFeatured: false,
+  image: '',
+}
+
+const initialStoreForm: StoreForm = {
+  storeName: 'Furniture Studio Store',
+  description: 'Quality furniture for beautiful living spaces.',
+  email: '',
+  phone: '',
+  location: '',
+}
+
+// FORMATTERS
+function formatPrice(price: number) {
+  return `ETB ${price.toLocaleString('en-US')}`
+}
+
+function formatDate() {
+  return new Date().toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  })
+}
+
+function SellerDashboard() {
+  const navigate = useNavigate()
+
+  // GENERAL STATE
+  const [activePage, setActivePage] = useState('Dashboard')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [reportPeriod, setReportPeriod] = useState('week')
+
+  // DARK MODE STATE
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    return localStorage.getItem('seller-dashboard-theme') === 'dark'
+  })
+
+  // SAVE THE SELECTED THEME
+  useEffect(() => {
+    localStorage.setItem(
+      'seller-dashboard-theme',
+      isDarkMode ? 'dark' : 'light'
+    )
+  }, [isDarkMode])
+
+  // PRODUCTS
+  const [products, setProducts] = useState<Product[]>([])
+  const [inventoryStocks, setInventoryStocks] = useState<Record<number, number>>({})
+  const [editingStockId, setEditingStockId] = useState<number | null>(null)
+  const [stockInput, setStockInput] = useState('')
+  const [loadingProducts, setLoadingProducts] = useState(true)
+ const [productsError, setProductsError] = useState('')
+
+
+
+  // LOAD SELLER PRODUCTS FROM FIREBASE
+  useEffect(() => {
+    const loadProducts = async () => {
+      const currentUser = auth.currentUser
+
+      if (!currentUser) {
+        setProducts([])
+        setLoadingProducts(false)
+        return
+      }
+
+      try {
+        setLoadingProducts(true)
+        setProductsError('')
+
+        const productsQuery = query(
+          collection(db, 'products'),
+          where('sellerId', '==', currentUser.uid)
+        )
+
+        const snapshot = await getDocs(productsQuery)
+
+        const loadedProducts: Product[] = snapshot.docs.map((item) => {
+          const data = item.data()
+
+          return {
+            id: Number(data.id ?? item.id),
+            name: data.name,
+            category: data.category,
+            subcategory: data.subcategory,
+            price: Number(data.price),
+            rating: Number(data.rating ?? 0),
+            reviews: Number(data.reviews ?? 0),
+            image: data.image,
+            description: data.description,
+            ...(data.badge ? { badge: data.badge } : {}),
+            isFeatured: Boolean(data.isFeatured),
+          }
+        })
+
+        setProducts(loadedProducts)
+      } catch (error) {
+        console.error('Failed to load seller products:', error)
+        setProductsError('Unable to load your products. Please try again.')
+      } finally {
+        setLoadingProducts(false)
+      }
+    }
+
+    loadProducts()
+  }, [])
+
+
+
+  // PRODUCT FORM
+  const [formData, setFormData] =
+    useState<ProductFormData>(initialFormData)
+  const [imageName, setImageName] = useState('')
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null)
+  const [formError, setFormError] = useState('')
+  const [formSuccess, setFormSuccess] = useState('')
+  const [savingProduct, setSavingProduct] = useState(false)
+
+  // ORDERS
+  const [orders, setOrders] = useState<SellerOrder[]>(initialOrders)
+  const [orderStatusFilter, setOrderStatusFilter] = useState('All')
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
+
+  // STORE SETTINGS
+  const [storeForm, setStoreForm] = useState<StoreForm>(initialStoreForm)
+  const [storeSaved, setStoreSaved] = useState(false)
+
+  // SELLER INFORMATION
+  const sellerName =
+    auth.currentUser?.displayName || 'Furniture Seller'
+
+  const initials = sellerName
+    .split(' ')
+    .map((word) => word[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+
+  // NAVIGATION
+  const handleNavigation = (page: string) => {
+    setActivePage(page)
+    setSidebarOpen(false)
+    setSearchTerm('')
+    setFormError('')
+    setFormSuccess('')
+    setStoreSaved(false)
+    setSelectedOrderId(null)
+  }
+
+  // LOGOUT
+  const handleLogout = async () => {
+    try {
+      setLoggingOut(true)
+      await logoutUser()
+      navigate('/login', { replace: true })
+    } catch (error) {
+      console.error('Seller logout failed:', error)
+      window.alert('Unable to log out. Please try again.')
+      setLoggingOut(false)
+    }
+  }
+
+  // PRODUCT FORM INPUT
+  const handleFormChange = (
+    event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+  ) => {
+    const { name, value } = event.target
+    setFormData((current) => ({ ...current, [name]: value }))
+  }
+
+  const handleFeaturedChange = (
+    event: ChangeEvent<HTMLInputElement>
+  ) => {
+    setFormData((current) => ({
+      ...current,
+      isFeatured: event.target.checked,
+    }))
+  }
+
+  // IMAGE UPLOAD
+  const handleImageUpload = (
+    event: ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      setFormError('Please select a valid image file.')
+      event.target.value = ''
+      return
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setFormError('Image size must be less than 5MB.')
+      event.target.value = ''
+      return
+    }
+
+    const reader = new FileReader()
+
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setFormData((current) => ({
+          ...current,
+          image: reader.result as string,
+        }))
+        setImageName(file.name)
+        setFormError('')
+      }
+    }
+
+    reader.onerror = () => {
+      setFormError('Unable to read this image.')
+    }
+
+    reader.readAsDataURL(file)
+  }
+
+ 
+  // ADD PRODUCT TO FIREBASE
+  const handleAddProduct = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setFormError('')
+    setFormSuccess('')
+
+    if (
+      !formData.name.trim() ||
+      !formData.category.trim() ||
+      !formData.subcategory.trim() ||
+      !formData.price ||
+      !formData.description.trim()
+    ) {
+      setFormError('Please complete all required fields.')
+      return
+    }
+
+    const price = Number(formData.price)
+
+    if (!Number.isFinite(price) || price <= 0) {
+      setFormError('Please enter a valid product price.')
+      return
+    }
+
+    if (!selectedImageFile) {
+      setFormError('Please upload a product image.')
+      return
+    }
+
+    const currentUser = auth.currentUser
+
+    if (!currentUser) {
+      setFormError('Please sign in before adding a product.')
+      return
+    }
+
+    const productId = Date.now()
+    const imagePath = `products/${currentUser.uid}/${productId}-${selectedImageFile.name}`
+
+    try {
+      setSavingProduct(true)
+
+      // UPLOAD IMAGE TO FIREBASE STORAGE
+      const imageRef = ref(storage, imagePath)
+
+      await uploadBytes(imageRef, selectedImageFile)
+
+      const imageUrl = await getDownloadURL(imageRef)
+
+      // CREATE PRODUCT
+      const newProduct: Product = {
+        id: productId,
+        name: formData.name.trim(),
+        category: formData.category.trim(),
+        subcategory: formData.subcategory.trim(),
+        price,
+        rating: 0,
+        reviews: 0,
+        image: imageUrl,
+        description: formData.description.trim(),
+        ...(formData.badge.trim()
+          ? { badge: formData.badge.trim() }
+          : {}),
+        isFeatured: formData.isFeatured,
+      }
+
+      // SAVE PRODUCT TO FIRESTORE
+      await setDoc(doc(db, 'products', String(productId)), {
+        ...newProduct,
+        sellerId: currentUser.uid,
+        status: 'pending',
+        imageStoragePath: imagePath,
+        createdAt: serverTimestamp(),
+      })
+
+      // UPDATE DASHBOARD
+      setProducts((current) => [newProduct, ...current])
+
+      setInventoryStocks((current) => ({
+        ...current,
+        [newProduct.id]: 0,
+      }))
+
+      // RESET FORM
+      setFormData(initialFormData)
+      setSelectedImageFile(null)
+      setImageName('')
+
+      setFormSuccess(
+        'Product submitted successfully! It is waiting for admin approval.'
+      )
+
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (error) {
+      console.error('Product upload failed:', error)
+      setFormError(
+        'Unable to save your product. Please check Firebase and try again.'
+      )
+    } finally {
+      setSavingProduct(false)
+    }
+  }
+
+
+  // DELETE PRODUCT
+  const handleDeleteProduct = (productId: number) => {
+    if (!window.confirm('Are you sure you want to remove this product?')) {
+      return
+    }
+
+    setProducts((current) =>
+      current.filter((product) => product.id !== productId)
+    )
+
+    setInventoryStocks((current) => {
+      const updated = { ...current }
+      delete updated[productId]
+      return updated
+    })
+  }
+
+  // ORDERS FILTER
+  const filteredOrders = orders.filter((order) => {
+    const search = searchTerm.toLowerCase()
+
+    const matchesSearch =
+      order.id.toLowerCase().includes(search) ||
+      order.customer.toLowerCase().includes(search) ||
+      order.product.toLowerCase().includes(search) ||
+      order.status.toLowerCase().includes(search)
+
+    const matchesStatus =
+      orderStatusFilter === 'All' ||
+      order.status === orderStatusFilter
+
+    return matchesSearch && matchesStatus
+  })
+
+  // UPDATE ORDER
+  const handleOrderStatusChange = (
+    orderId: string,
+    newStatus: OrderStatus
+  ) => {
+    setOrders((current) =>
+      current.map((order) =>
+        order.id === orderId
+          ? { ...order, status: newStatus }
+          : order
+      )
+    )
+  }
+
+  // INVENTORY
+  const totalStock = Object.values(inventoryStocks).reduce(
+    (total, quantity) => total + quantity,
+    0
+  )
+
+  const lowStockProducts = products.filter(
+    (product) => (inventoryStocks[product.id] ?? 0) <= 5
+  )
+
+  const handleStockSave = (productId: number) => {
+    const quantity = Number(stockInput)
+
+    if (!Number.isInteger(quantity) || quantity < 0) {
+      window.alert('Enter a valid stock quantity (0 or higher).')
+      return
+    }
+
+    setInventoryStocks((current) => ({
+      ...current,
+      [productId]: quantity,
+    }))
+
+    setEditingStockId(null)
+    setStockInput('')
+  }
+
+  // SALES CALCULATIONS
+  const totalWeeklySales = weeklySales.reduce(
+    (total, item) => total + item.value,
+    0
+  )
+
+  const averageSales = Math.round(
+    totalWeeklySales / weeklySales.length
+  )
+
+  const deliveredRevenue = orders
+    .filter((order) => order.status === 'Delivered')
+    .reduce((total, order) => total + order.amount, 0)
+
+  const pendingRevenue = orders
+    .filter((order) => order.status === 'Processing' || order.status === 'Shipped')
+    .reduce((total, order) => total + order.amount, 0)
+
+  const totalSampleRevenue = orders.reduce(
+    (total, order) => total + order.amount,
+    0
+  )
+
+  const deliveredOrders = orders.filter(
+    (order) => order.status === 'Delivered'
+  ).length
+
+  const cancelledOrders = orders.filter(
+    (order) => order.status === 'Cancelled'
+  ).length
+
+  // STORE SETTINGS
+  const handleStoreFormChange = (
+    event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    const { name, value } = event.target
+    setStoreForm((current) => ({
+      ...current,
+      [name]: value,
+    }))
+    setStoreSaved(false)
+  }
+
+  const handleStoreSave = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setStoreSaved(true)
+  }
+
+  return (
+    <main
+      className="seller-dashboard"
+      data-theme={isDarkMode ? 'dark' : 'light'}
+    >
+
+      {sidebarOpen && (
+        <button
+          className="seller-sidebar-overlay"
+          onClick={() => setSidebarOpen(false)}
+          aria-label="Close navigation"
+        />
+      )}
+
+      {/* SIDEBAR */}
+      <aside className={`seller-sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
+        <div className="seller-sidebar-brand">
+          <div className="seller-brand-icon">
+            <Sofa size={23} />
+          </div>
+
+          <div className="seller-brand-text">
+            <strong>FURNITURE</strong>
+            <span>STUDIO SELLER</span>
+          </div>
+
+          <button
+            className="seller-sidebar-close"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close sidebar"
+          >
+            <X size={21} />
+          </button>
+        </div>
+
+        <div className="seller-store-label">SELLER WORKSPACE</div>
+
+        <nav className="seller-navigation">
+          <span className="seller-nav-heading">MAIN MENU</span>
+
+          {navigation.map((item) => {
+            const Icon = item.icon
+
+            return (
+              <button
+                key={item.name}
+                className={`seller-nav-item ${activePage === item.name ? 'active' : ''}`}
+                onClick={() => handleNavigation(item.name)}
+              >
+                <Icon size={19} strokeWidth={1.8} />
+                <span>{item.name}</span>
+              </button>
+            )
+          })}
+
+          <span className="seller-nav-heading seller-business-heading">
+            BUSINESS
+          </span>
+
+          {businessNavigation.map((item) => {
+            const Icon = item.icon
+
+            return (
+              <button
+                key={item.name}
+                className={`seller-nav-item ${activePage === item.name ? 'active' : ''}`}
+                onClick={() => handleNavigation(item.name)}
+              >
+                <Icon size={19} strokeWidth={1.8} />
+                <span>{item.name}</span>
+              </button>
+            )
+          })}
+        </nav>
+
+        <div className="seller-sidebar-bottom">
+          <div className="seller-help-card">
+            <div className="seller-help-icon">
+              <Sofa size={20} />
+            </div>
+            <strong>Need assistance?</strong>
+            <p>Our support team is ready to help your business grow.</p>
+            <button onClick={() => navigate('/contact')} type="button">
+              Contact Support
+            </button>
+          </div>
+
+          <button
+            className="seller-logout-button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+          >
+            <LogOut size={19} />
+            <span>{loggingOut ? 'Logging out...' : 'Logout'}</span>
+          </button>
+
+          <div className="seller-sidebar-copyright">
+            © 2026 Furniture Studio
+          </div>
+        </div>
+      </aside>
+
+      {/* MAIN AREA */}
+      <section className="seller-main">
+
+        {/* TOPBAR */}
+        <header className="seller-topbar">
+          <div className="seller-topbar-left">
+            <button
+              className="seller-mobile-menu"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu size={23} />
+            </button>
+
+            <div>
+              <span className="seller-topbar-label">SELLER WORKSPACE</span>
+              <h1>{activePage}</h1>
+            </div>
+          </div>
+
+          <div className="seller-topbar-actions">
+            <label className="seller-search">
+              <Search size={17} />
+              <input
+                type="search"
+                placeholder="Search recent orders..."
+                aria-label="Search orders"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
+            </label>
+
+            <button
+              className="seller-notification-button"
+              aria-label="Notifications"
+              type="button"
+              title="Notifications"
+              onClick={() => window.alert('You have no new notifications.')}
+            >
+              <Bell size={20} />
+              <span />
+            </button>
+
+            <button
+              className="seller-theme-toggle"
+              type="button"
+              onClick={() => setIsDarkMode((current) => !current)}
+              aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-pressed={isDarkMode}
+              title={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {isDarkMode ? <Sun size={19} /> : <Moon size={19} />}
+            </button>
+
+            <div className="seller-topbar-profile">
+              <div className="seller-avatar">{initials}</div>
+              <div className="seller-profile-text">
+                <strong>{sellerName}</strong>
+                <span>Seller Account</span>
+              </div>
+              <ChevronDown size={16} />
+            </div>
+          </div>
+        </header>
+
+        {/* PAGE CONTENT */}
+        <div className="seller-content">
+
+          {/* DASHBOARD */}
+          {activePage === 'Dashboard' && (
+            <>
+              <section className="seller-welcome">
+                <div>
+                  <span className="seller-eyebrow">YOUR BUSINESS AT A GLANCE</span>
+                  <h2>Welcome back, {sellerName.split(' ')[0]}!</h2>
+                  <p>Here is what is happening with your furniture store today.</p>
+                </div>
+
+                <div className="seller-welcome-date">
+                  <Clock3 size={17} />
+                  <span>{formatDate()}</span>
+                </div>
+              </section>
+
+              <div className="seller-demo-notice">
+                <span className="seller-demo-dot" />
+                Preview dashboard — statistics and orders are sample data
+                until Firebase integration is completed.
+              </div>
+
+              <section className="seller-stats-grid">
+                <article className="seller-stat-card">
+                  <div className="seller-stat-top">
+                    <span>Total Revenue</span>
+                    <div className="seller-stat-icon gold">
+                      <CircleDollarSign size={21} />
+                    </div>
+                  </div>
+                  <h3>{formatPrice(128450)}</h3>
+                  <div className="seller-stat-growth">
+                    <TrendingUp size={15} />
+                    <strong>12.8%</strong>
+                    <span>vs last month</span>
+                  </div>
+                </article>
+
+                <article className="seller-stat-card">
+                  <div className="seller-stat-top">
+                    <span>Total Orders</span>
+                    <div className="seller-stat-icon blue">
+                      <ShoppingBag size={21} />
+                    </div>
+                  </div>
+                  <h3>84</h3>
+                  <div className="seller-stat-growth">
+                    <TrendingUp size={15} />
+                    <strong>8.2%</strong>
+                    <span>vs last month</span>
+                  </div>
+                </article>
+
+                <article className="seller-stat-card">
+                  <div className="seller-stat-top">
+                    <span>Total Products</span>
+                    <div className="seller-stat-icon purple">
+                      <Package size={21} />
+                    </div>
+                  </div>
+                  <h3>{36 + products.length}</h3>
+                  <div className="seller-stat-caption">
+                    <span>Products in your catalog</span>
+                  </div>
+                </article>
+
+                <article className="seller-stat-card">
+                  <div className="seller-stat-top">
+                    <span>Customers</span>
+                    <div className="seller-stat-icon green">
+                      <Users size={21} />
+                    </div>
+                  </div>
+                  <h3>62</h3>
+                  <div className="seller-stat-growth">
+                    <TrendingUp size={15} />
+                    <strong>5.4%</strong>
+                    <span>vs last month</span>
+                  </div>
+                </article>
+              </section>
+
+              <section className="seller-panel seller-orders-panel">
+                <div className="seller-panel-heading seller-orders-heading">
+                  <div>
+                    <span className="seller-panel-eyebrow">ORDER MANAGEMENT</span>
+                    <h3>Recent Orders</h3>
+                    <p>Keep track of your latest customer purchases.</p>
+                  </div>
+
+                  <button
+                    className="seller-view-all"
+                    onClick={() => handleNavigation('My Orders')}
+                    type="button"
+                  >
+                    View All
+                    <ArrowUpRight size={16} />
+                  </button>
+                </div>
+
+                <div className="seller-table-wrapper">
+                  <table className="seller-orders-table">
+                    <thead>
+                      <tr>
+                        <th>ORDER ID</th>
+                        <th>CUSTOMER</th>
+                        <th>PRODUCT</th>
+                        <th>DATE</th>
+                        <th>AMOUNT</th>
+                        <th>STATUS</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {orders.slice(0, 4).map((order) => (
+                        <tr key={order.id}>
+                          <td className="seller-order-id">{order.id}</td>
+                          <td>{order.customer}</td>
+                          <td>{order.product}</td>
+                          <td className="seller-order-date">{order.date}</td>
+                          <td className="seller-order-amount">
+                            {formatPrice(order.amount)}
+                          </td>
+                          <td>
+                            <span className={`seller-order-status status-${order.status.toLowerCase()}`}>
+                              <span />
+                              {order.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section className="seller-bottom-grid">
+                <article className="seller-quick-card">
+                  <div className="seller-quick-icon">
+                    <PlusCircle size={22} />
+                  </div>
+                  <div>
+                    <h3>Grow your catalog</h3>
+                    <p>Add more furniture products to attract new customers.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigation('Add New Product')}
+                  >
+                    Add Product
+                  </button>
+                </article>
+
+                <article className="seller-quick-card">
+                  <div className="seller-quick-icon">
+                    <FileBarChart size={22} />
+                  </div>
+                  <div>
+                    <h3>Understand your business</h3>
+                    <p>Review your sales and business performance reports.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigation('Reports')}
+                  >
+                    View Reports
+                  </button>
+                </article>
+              </section>
+            </>
+          )}
+
+          {/* ADD PRODUCT */}
+          {activePage === 'Add New Product' && (
+            <section className="seller-product-form-page">
+              <div className="seller-product-page-heading">
+                <div>
+                  <span className="seller-eyebrow">PRODUCT MANAGEMENT</span>
+                  <h2>Add a New Product</h2>
+                  <p>Add furniture to your store catalog and introduce it to customers.</p>
+                </div>
+
+                <button
+                  className="seller-secondary-action"
+                  type="button"
+                  onClick={() => handleNavigation('My Products')}
+                >
+                  <Package size={17} />
+                  View My Products
+                </button>
+              </div>
+
+              {formSuccess && (
+                <div className="seller-form-success">
+                  <CheckCircle2 size={19} />
+                  {formSuccess}
+                </div>
+              )}
+
+              {formError && (
+                <div className="seller-form-error">{formError}</div>
+              )}
+
+              <form className="seller-product-form" onSubmit={handleAddProduct}>
+                <div className="seller-form-section-heading">
+                  <div>
+                    <span>01</span>
+                    <div>
+                      <h3>Product Information</h3>
+                      <p>Enter the basic details of your furniture product.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="seller-form-grid">
+                  <div className="seller-form-field seller-field-full">
+                    <label htmlFor="product-name">Product Name <span>*</span></label>
+                    <input
+                      id="product-name"
+                      name="name"
+                      type="text"
+                      placeholder="e.g. Modern Luxury Sofa"
+                      value={formData.name}
+                      onChange={handleFormChange}
+                      required
+                    />
+                  </div>
+
+                  <div className="seller-form-field">
+                    <label htmlFor="product-category">Category <span>*</span></label>
+                    <select
+                      id="product-category"
+                      name="category"
+                      value={formData.category}
+                      onChange={handleFormChange}
+                      required
+                    >
+                      <option value="">Select category</option>
+                      <option value="Living Room">Living Room</option>
+                      <option value="Bedroom">Bedroom</option>
+                      <option value="Dining Room">Dining Room</option>
+                      <option value="Office Furniture">Office Furniture</option>
+                      <option value="Lighting">Lighting</option>
+                      <option value="Outdoor Furniture">Outdoor Furniture</option>
+                      <option value="Home Decor">Home Decor</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+
+                  <div className="seller-form-field">
+                    <label htmlFor="product-subcategory">Subcategory <span>*</span></label>
+                    <input
+                      id="product-subcategory"
+                      name="subcategory"
+                      type="text"
+                      placeholder="e.g. Sofas, Chairs, Tables"
+                      value={formData.subcategory}
+                      onChange={handleFormChange}
+                      required
+                    />
+                  </div>
+
+                  <div className="seller-form-field">
+                    <label htmlFor="product-price">Price (ETB) <span>*</span></label>
+                    <input
+                      id="product-price"
+                      name="price"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      placeholder="Enter product price"
+                      value={formData.price}
+                      onChange={handleFormChange}
+                      required
+                    />
+                  </div>
+
+                  <div className="seller-form-field">
+                    <label htmlFor="product-badge">Product Badge</label>
+                    <select
+                      id="product-badge"
+                      name="badge"
+                      value={formData.badge}
+                      onChange={handleFormChange}
+                    >
+                      <option value="">No badge</option>
+                      <option value="New Arrival">New Arrival</option>
+                      <option value="Best Seller">Best Seller</option>
+                      <option value="Sale">Sale</option>
+                      <option value="Limited Edition">Limited Edition</option>
+                    </select>
+                  </div>
+
+                  <div className="seller-form-field seller-field-full">
+                    <label htmlFor="product-description">Product Description <span>*</span></label>
+                    <textarea
+                      id="product-description"
+                      name="description"
+                      rows={5}
+                      placeholder="Describe the furniture, its materials, design, features, and benefits..."
+                      value={formData.description}
+                      onChange={handleFormChange}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="seller-form-divider" />
+
+                <div className="seller-form-section-heading">
+                  <div>
+                    <span>02</span>
+                    <div>
+                      <h3>Product Image</h3>
+                      <p>Upload a clear image of your furniture product.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="seller-upload-area">
+                  {formData.image ? (
+                    <div className="seller-upload-preview">
+                      <img src={formData.image} alt="Product preview" />
+                      <div className="seller-upload-preview-info">
+                        <strong>{imageName || 'Product image'}</strong>
+                        <span>Image ready to add</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormData((current) => ({ ...current, image: '' }))
+                            setImageName('')
+                          }}
+                        >
+                          <Trash2 size={15} />
+                          Remove image
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="seller-upload-label" htmlFor="product-image">
+                      <div className="seller-upload-icon">
+                        <ImagePlus size={30} />
+                      </div>
+                      <strong>Click to upload product image</strong>
+                      <span>PNG, JPG or WEBP · Maximum file size 5MB</span>
+                      <div className="seller-upload-button">
+                        <UploadCloud size={17} />
+                        Choose Image
+                      </div>
+                    </label>
+                  )}
+
+                  <input
+                    id="product-image"
+                    className="seller-file-input"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleImageUpload}
+                  />
+                </div>
+
+                <div className="seller-form-divider" />
+
+                <div className="seller-featured-option">
+                  <div className="seller-featured-icon">
+                    <Star size={20} />
+                  </div>
+                  <div>
+                    <strong>Feature this product</strong>
+                    <p>Mark this product as featured in your catalog.</p>
+                  </div>
+                  <label className="seller-toggle">
+                    <input
+                      type="checkbox"
+                      checked={formData.isFeatured}
+                      onChange={handleFeaturedChange}
+                    />
+                    <span />
+                  </label>
+                </div>
+
+                <div className="seller-form-actions">
+                  <button
+                    type="button"
+                    className="seller-cancel-button"
+                    onClick={() => {
+                      setFormData(initialFormData)
+                      setImageName('')
+                      setFormError('')
+                      setFormSuccess('')
+                    }}
+                  >
+                    Clear Form
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="seller-submit-product"
+                    disabled={savingProduct}
+                  >
+                    <PlusCircle size={18} />
+                    {savingProduct ? 'Adding Product...' : 'Add Product'}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+
+          {/* MY PRODUCTS */}
+          {activePage === 'My Products' && (
+            <section className="seller-my-products-page">
+              <div className="seller-product-page-heading">
+                <div>
+                  <span className="seller-eyebrow">PRODUCT MANAGEMENT</span>
+                  <h2>My Products</h2>
+                  <p>Manage the furniture products you have added to your store.</p>
+                </div>
+
+                <button
+                  className="seller-add-product-button"
+                  type="button"
+                  onClick={() => handleNavigation('Add New Product')}
+                >
+                  <PlusCircle size={18} />
+                  Add New Product
+                </button>
+              </div>
+
+              <div className="seller-products-summary">
+                <div>
+                  <Package size={21} />
+                  <div>
+                    <span>Newly added products</span>
+                    <strong>{products.length}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {products.length === 0 ? (
+                <div className="seller-products-empty">
+                  <div><Package size={36} /></div>
+                  <h3>No products added yet</h3>
+                  <p>Your newly added products will appear here. Start building your furniture catalog today.</p>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigation('Add New Product')}
+                  >
+                    <PlusCircle size={18} />
+                    Add Your First Product
+                  </button>
+                </div>
+              ) : (
+                <div className="seller-products-grid">
+                  {products.map((product) => (
+                    <article className="seller-product-card" key={product.id}>
+                      <div className="seller-product-card-image">
+                        <img src={product.image} alt={product.name} />
+                        {product.badge && (
+                          <span className="seller-product-badge">{product.badge}</span>
+                        )}
+                        {product.isFeatured && (
+                          <span className="seller-featured-badge">
+                            <Star size={12} />
+                            Featured
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="seller-product-card-body">
+                        <span className="seller-product-category">
+                          {product.category} / {product.subcategory}
+                        </span>
+                        <h3>{product.name}</h3>
+                        <p>{product.description}</p>
+
+                        <div className="seller-product-card-bottom">
+                          <strong>{formatPrice(product.price)}</strong>
+                          <div className="seller-product-actions">
+                            <button
+                              type="button"
+                              title="View product image"
+                              onClick={() => window.open(product.image, '_blank')}
+                            >
+                              <Eye size={17} />
+                            </button>
+                            <button
+                              type="button"
+                              title="Delete product"
+                              onClick={() => handleDeleteProduct(product.id)}
+                            >
+                              <Trash2 size={17} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* MY ORDERS */}
+          {activePage === 'My Orders' && (
+            <section className="seller-my-orders-page">
+              <div className="seller-product-page-heading">
+                <div>
+                  <span className="seller-eyebrow">ORDER MANAGEMENT</span>
+                  <h2>My Orders</h2>
+                  <p>Manage customer purchases and keep track of deliveries.</p>
+                </div>
+                <div className="seller-orders-total">
+                  <ShoppingBag size={21} />
+                  <div>
+                    <span>Total Orders</span>
+                    <strong>{orders.length}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="seller-order-summary-grid">
+                {(['Processing', 'Shipped', 'Delivered', 'Cancelled'] as OrderStatus[]).map((status) => (
+                  <article key={status}>
+                    <span>{status}</span>
+                    <strong>{orders.filter((order) => order.status === status).length}</strong>
+                    {status === 'Processing' && <Clock3 size={20} />}
+                    {status === 'Shipped' && <ShoppingBag size={20} />}
+                    {status === 'Delivered' && <CheckCircle2 size={20} />}
+                    {status === 'Cancelled' && <X size={20} />}
+                  </article>
+                ))}
+              </div>
+
+              <div className="seller-orders-toolbar">
+                <div>
+                  <h3>All Orders</h3>
+                  <p>Search and manage your customer orders.</p>
+                </div>
+                <select
+                  value={orderStatusFilter}
+                  onChange={(event) => setOrderStatusFilter(event.target.value)}
+                  aria-label="Filter orders by status"
+                >
+                  <option value="All">All Orders</option>
+                  <option value="Processing">Processing</option>
+                  <option value="Shipped">Shipped</option>
+                  <option value="Delivered">Delivered</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </div>
+
+              <div className="seller-panel seller-orders-panel">
+                <div className="seller-table-wrapper">
+                  <table className="seller-orders-table">
+                    <thead>
+                      <tr>
+                        <th>ORDER ID</th>
+                        <th>CUSTOMER</th>
+                        <th>PRODUCT</th>
+                        <th>DATE</th>
+                        <th>AMOUNT</th>
+                        <th>STATUS</th>
+                        <th>ACTION</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredOrders.map((order) => (
+                        <tr key={order.id}>
+                          <td className="seller-order-id">{order.id}</td>
+                          <td>{order.customer}</td>
+                          <td>{order.product}</td>
+                          <td className="seller-order-date">{order.date}</td>
+                          <td className="seller-order-amount">{formatPrice(order.amount)}</td>
+                          <td>
+                            <span className={`seller-order-status status-${order.status.toLowerCase()}`}>
+                              <span />
+                              {order.status}
+                            </span>
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className="seller-order-view-button"
+                              onClick={() => setSelectedOrderId(
+                                selectedOrderId === order.id ? null : order.id
+                              )}
+                            >
+                              <Eye size={16} />
+                              Details
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                      {filteredOrders.length === 0 && (
+                        <tr>
+                          <td colSpan={7} className="seller-empty-table">
+                            No matching orders found.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {selectedOrderId && (() => {
+                const selectedOrder = orders.find(
+                  (order) => order.id === selectedOrderId
+                )
+                if (!selectedOrder) return null
+
+                return (
+                  <article className="seller-order-details">
+                    <div className="seller-order-details-heading">
+                      <div>
+                        <span className="seller-panel-eyebrow">ORDER INFORMATION</span>
+                        <h3>{selectedOrder.id}</h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedOrderId(null)}
+                        aria-label="Close order details"
+                      >
+                        <X size={19} />
+                      </button>
+                    </div>
+
+                    <div className="seller-order-details-grid">
+                      <div><span>Customer</span><strong>{selectedOrder.customer}</strong></div>
+                      <div><span>Product</span><strong>{selectedOrder.product}</strong></div>
+                      <div><span>Order Date</span><strong>{selectedOrder.date}</strong></div>
+                      <div><span>Order Amount</span><strong>{formatPrice(selectedOrder.amount)}</strong></div>
+                    </div>
+
+                    <div className="seller-order-status-control">
+                      <label htmlFor="order-status">Update Order Status</label>
+                      <select
+                        id="order-status"
+                        value={selectedOrder.status}
+                        onChange={(event) => handleOrderStatusChange(
+                          selectedOrder.id,
+                          event.target.value as OrderStatus
+                        )}
+                      >
+                        <option value="Processing">Processing</option>
+                        <option value="Shipped">Shipped</option>
+                        <option value="Delivered">Delivered</option>
+                        <option value="Cancelled">Cancelled</option>
+                      </select>
+                    </div>
+                  </article>
+                )
+              })()}
+            </section>
+          )}
+
+          {/* INVENTORY */}
+          {activePage === 'Inventory' && (
+            <section className="seller-inventory-page">
+              <div className="seller-product-page-heading">
+                <div>
+                  <span className="seller-eyebrow">STOCK MANAGEMENT</span>
+                  <h2>Inventory Management</h2>
+                  <p>Monitor your product quantities and identify items that need restocking.</p>
+                </div>
+                <button
+                  className="seller-add-product-button"
+                  type="button"
+                  onClick={() => handleNavigation('Add New Product')}
+                >
+                  <PlusCircle size={18} />
+                  Add Product
+                </button>
+              </div>
+
+              <div className="seller-order-summary-grid">
+                <article>
+                  <span>Total Products</span>
+                  <strong>{products.length}</strong>
+                  <Package size={20} />
+                </article>
+                <article>
+                  <span>Total Stock Units</span>
+                  <strong>{totalStock}</strong>
+                  <Warehouse size={20} />
+                </article>
+                <article>
+                  <span>Low Stock Items</span>
+                  <strong>{lowStockProducts.length}</strong>
+                  <AlertTriangle size={20} />
+                </article>
+                <article>
+                  <span>Out of Stock</span>
+                  <strong>{products.filter((product) => (inventoryStocks[product.id] ?? 0) === 0).length}</strong>
+                  <X size={20} />
+                </article>
+              </div>
+
+              <div className="seller-demo-notice">
+                <span className="seller-demo-dot" />
+                Stock quantities are managed locally in this frontend preview.
+              </div>
+
+              <div className="seller-orders-toolbar">
+                <div>
+                  <h3>Product Stock</h3>
+                  <p>Update the available quantity for each product.</p>
+                </div>
+                <span>{products.length} products</span>
+              </div>
+
+              {products.length === 0 ? (
+                <div className="seller-products-empty">
+                  <div><Warehouse size={36} /></div>
+                  <h3>No inventory products yet</h3>
+                  <p>Add products first. They will automatically appear here for stock management.</p>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigation('Add New Product')}
+                  >
+                    <PlusCircle size={18} />
+                    Add Your First Product
+                  </button>
+                </div>
+              ) : (
+                <div className="seller-panel seller-orders-panel">
+                  <div className="seller-table-wrapper">
+                    <table className="seller-orders-table">
+                      <thead>
+                        <tr>
+                          <th>PRODUCT</th>
+                          <th>CATEGORY</th>
+                          <th>PRICE</th>
+                          <th>AVAILABLE STOCK</th>
+                          <th>STOCK STATUS</th>
+                          <th>ACTION</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {products.map((product) => {
+                          const quantity = inventoryStocks[product.id] ?? 0
+                          const status = quantity === 0
+                            ? 'Out of Stock'
+                            : quantity <= 5
+                              ? 'Low Stock'
+                              : 'In Stock'
+
+                          return (
+                            <tr key={product.id}>
+                              <td>
+                                <div className="seller-inventory-product">
+                                  <img src={product.image} alt={product.name} />
+                                  <strong>{product.name}</strong>
+                                </div>
+                              </td>
+                              <td>{product.category}</td>
+                              <td className="seller-order-amount">{formatPrice(product.price)}</td>
+                              <td>
+                                {editingStockId === product.id ? (
+                                  <input
+                                    className="seller-stock-input"
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={stockInput}
+                                    onChange={(event) => setStockInput(event.target.value)}
+                                    aria-label={`Stock quantity for ${product.name}`}
+                                  />
+                                ) : (
+                                  <strong>{quantity}</strong>
+                                )}
+                              </td>
+                              <td>
+                                <span className={`seller-stock-status ${status === 'In Stock' ? 'stock-good' : status === 'Low Stock' ? 'stock-low' : 'stock-empty'}`}>
+                                  {status}
+                                </span>
+                              </td>
+                              <td>
+                                {editingStockId === product.id ? (
+                                  <button
+                                    className="seller-order-view-button"
+                                    type="button"
+                                    onClick={() => handleStockSave(product.id)}
+                                  >
+                                    <Save size={15} />
+                                    Save
+                                  </button>
+                                ) : (
+                                  <button
+                                    className="seller-order-view-button"
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingStockId(product.id)
+                                      setStockInput(String(quantity))
+                                    }}
+                                  >
+                                    <Pencil size={15} />
+                                    Update
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* SALES & ANALYTICS */}
+          {activePage === 'Sales & Analytics' && (
+            <section className="seller-analytics-page">
+              <div className="seller-product-page-heading">
+                <div>
+                  <span className="seller-eyebrow">BUSINESS PERFORMANCE</span>
+                  <h2>Sales & Analytics</h2>
+                  <p>Understand your revenue, orders, and sales performance.</p>
+                </div>
+                <div className="seller-report-period">
+                  <CalendarDays size={17} />
+                  <select
+                    value={reportPeriod}
+                    onChange={(event) => setReportPeriod(event.target.value)}
+                    aria-label="Select analytics period"
+                  >
+                    <option value="week">This Week</option>
+                    <option value="month">This Month</option>
+                    <option value="year">This Year</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="seller-demo-notice">
+                <span className="seller-demo-dot" />
+                Analytics are based on the sample order data in this preview.
+              </div>
+
+              <div className="seller-report-stats">
+                <article className="seller-report-stat">
+                  <div className="seller-report-stat-icon gold">
+                    <CircleDollarSign size={22} />
+                  </div>
+                  <span>Order Value</span>
+                  <h3>{formatPrice(totalSampleRevenue)}</h3>
+                  <small>All sample orders</small>
+                </article>
+
+                <article className="seller-report-stat">
+                  <div className="seller-report-stat-icon blue">
+                    <ShoppingBag size={22} />
+                  </div>
+                  <span>Total Orders</span>
+                  <h3>{orders.length}</h3>
+                  <small>Orders in this preview</small>
+                </article>
+
+                <article className="seller-report-stat">
+                  <div className="seller-report-stat-icon green">
+                    <PackageCheck size={22} />
+                  </div>
+                  <span>Delivered Orders</span>
+                  <h3>{deliveredOrders}</h3>
+                  <small>Successfully delivered</small>
+                </article>
+              </div>
+
+              <article className="seller-panel seller-report-chart-panel">
+                <div className="seller-panel-heading">
+                  <div>
+                    <span className="seller-panel-eyebrow">SALES PERFORMANCE</span>
+                    <h3>Weekly Sales Overview</h3>
+                    <p>Daily sales activity from Monday to Sunday.</p>
+                  </div>
+                  <div className="seller-chart-legend">
+                    <span />
+                    Sales activity
+                  </div>
+                </div>
+
+                <div className="seller-report-chart">
+                  <div className="seller-chart-y-axis">
+                    <span>100</span>
+                    <span>75</span>
+                    <span>50</span>
+                    <span>25</span>
+                    <span>0</span>
+                  </div>
+
+                  <div className="seller-report-chart-main">
+                    <div className="seller-chart-grid-lines">
+                      <span /><span /><span /><span /><span />
+                    </div>
+
+                    <div className="seller-report-bars">
+                      {weeklySales.map((item) => (
+                        <div className="seller-report-bar-column" key={item.day}>
+                          <div className="seller-report-bar-track">
+                            <div
+                              className={`seller-report-bar ${item.value === 95 ? 'bar-highlight' : ''}`}
+                              style={{ height: `${item.value}%` }}
+                              title={`${item.value} sales units`}
+                            >
+                              <span className="seller-report-bar-tooltip">{item.value}</span>
+                            </div>
+                          </div>
+                          <span className="seller-report-day">{item.day}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="seller-chart-footer">
+                  <div><span>Total weekly sales</span><strong>{totalWeeklySales} units</strong></div>
+                  <div><span>Best sales day</span><strong>Saturday</strong></div>
+                  <div><span>Daily average</span><strong>{averageSales} units</strong></div>
+                </div>
+              </article>
+
+              <div className="seller-analytics-bottom">
+                <article className="seller-panel seller-analytics-info">
+                  <span className="seller-panel-eyebrow">ORDER STATUS</span>
+                  <h3>Order Performance</h3>
+                  <div className="seller-analytics-metric">
+                    <span>Delivered</span>
+                    <strong>{deliveredOrders}</strong>
+                  </div>
+                  <div className="seller-analytics-metric">
+                    <span>Cancelled</span>
+                    <strong>{cancelledOrders}</strong>
+                  </div>
+                  <div className="seller-analytics-metric">
+                    <span>Pending / Shipped</span>
+                    <strong>{orders.filter((order) => order.status === 'Processing' || order.status === 'Shipped').length}</strong>
+                  </div>
+                </article>
+
+                <article className="seller-panel seller-analytics-info">
+                  <span className="seller-panel-eyebrow">REVENUE BREAKDOWN</span>
+                  <h3>Order Revenue</h3>
+                  <div className="seller-analytics-metric">
+                    <span>Delivered revenue</span>
+                    <strong>{formatPrice(deliveredRevenue)}</strong>
+                  </div>
+                  <div className="seller-analytics-metric">
+                    <span>Pending revenue</span>
+                    <strong>{formatPrice(pendingRevenue)}</strong>
+                  </div>
+                  <div className="seller-analytics-metric">
+                    <span>Total order value</span>
+                    <strong>{formatPrice(totalSampleRevenue)}</strong>
+                  </div>
+                </article>
+              </div>
+            </section>
+          )}
+
+          {/* EARNINGS */}
+          {activePage === 'Earnings' && (
+            <section className="seller-earnings-page">
+              <div className="seller-product-page-heading">
+                <div>
+                  <span className="seller-eyebrow">FINANCIAL OVERVIEW</span>
+                  <h2>My Earnings</h2>
+                  <p>Review your sales income and payment status.</p>
+                </div>
+                <button
+                  className="seller-secondary-action"
+                  type="button"
+                  onClick={() => window.print()}
+                >
+                  <Download size={17} />
+                  Print Summary
+                </button>
+              </div>
+
+              <div className="seller-demo-notice">
+                <span className="seller-demo-dot" />
+                These are demonstration calculations, not actual payouts or verified payments.
+              </div>
+
+              <div className="seller-earnings-cards">
+                <article className="seller-earning-card earning-main">
+                  <div className="seller-earning-icon">
+                    <Wallet size={22} />
+                  </div>
+                  <span>Total Order Revenue</span>
+                  <h3>{formatPrice(totalSampleRevenue)}</h3>
+                  <p>Value of all sample orders</p>
+                </article>
+
+                <article className="seller-earning-card">
+                  <div className="seller-earning-icon">
+                    <CheckCircle2 size={22} />
+                  </div>
+                  <span>Delivered Revenue</span>
+                  <h3>{formatPrice(deliveredRevenue)}</h3>
+                  <p>Orders marked delivered</p>
+                </article>
+
+                <article className="seller-earning-card">
+                  <div className="seller-earning-icon">
+                    <Clock3 size={22} />
+                  </div>
+                  <span>Pending Order Value</span>
+                  <h3>{formatPrice(pendingRevenue)}</h3>
+                  <p>Processing and shipped orders</p>
+                </article>
+              </div>
+
+              <div className="seller-earnings-note">
+                <AlertTriangle size={20} />
+                <div>
+                  <strong>Payment verification is not connected yet.</strong>
+                  <p>
+                    A delivered order is not automatically proof that money has
+                    been received. Actual available balance and payouts will be
+                    calculated after secure payment integration.
+                  </p>
+                </div>
+              </div>
+
+              <article className="seller-panel seller-earnings-transactions">
+                <div className="seller-panel-heading">
+                  <div>
+                    <span className="seller-panel-eyebrow">TRANSACTION HISTORY</span>
+                    <h3>Order Revenue Details</h3>
+                    <p>Review the value and status of each sample order.</p>
+                  </div>
+                </div>
+
+                <div className="seller-table-wrapper">
+                  <table className="seller-orders-table">
+                    <thead>
+                      <tr>
+                        <th>ORDER ID</th>
+                        <th>DESCRIPTION</th>
+                        <th>DATE</th>
+                        <th>AMOUNT</th>
+                        <th>ORDER STATUS</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {orders.map((order) => (
+                        <tr key={order.id}>
+                          <td className="seller-order-id">{order.id}</td>
+                          <td>{order.product}</td>
+                          <td className="seller-order-date">{order.date}</td>
+                          <td className="seller-order-amount">{formatPrice(order.amount)}</td>
+                          <td>
+                            <span className={`seller-order-status status-${order.status.toLowerCase()}`}>
+                              <span />
+                              {order.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                      {orders.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="seller-empty-table">No transactions available.</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+            </section>
+          )}
+
+          {/* REPORTS */}
+          {activePage === 'Reports' && (
+            <section className="seller-reports-page">
+              <div className="seller-reports-intro">
+                <div>
+                  <span className="seller-eyebrow">BUSINESS INSIGHTS</span>
+                  <h2>Sales Reports</h2>
+                  <p>Review your sales activity and understand your business performance.</p>
+                </div>
+
+                <div className="seller-report-period">
+                  <CalendarDays size={17} />
+                  <select
+                    value={reportPeriod}
+                    onChange={(event) => setReportPeriod(event.target.value)}
+                    aria-label="Select report period"
+                  >
+                    <option value="week">This Week</option>
+                    <option value="month">This Month</option>
+                    <option value="year">This Year</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="seller-demo-notice">
+                <span className="seller-demo-dot" />
+                These report figures are sample data for the dashboard preview.
+              </div>
+
+              <div className="seller-report-stats">
+                <article className="seller-report-stat">
+                  <div className="seller-report-stat-icon gold">
+                    <CircleDollarSign size={22} />
+                  </div>
+                  <span>Total Revenue</span>
+                  <h3>ETB 128,450</h3>
+                  <small><TrendingUp size={14} />12.8% compared to previous period</small>
+                </article>
+
+                <article className="seller-report-stat">
+                  <div className="seller-report-stat-icon blue">
+                    <ShoppingBag size={22} />
+                  </div>
+                  <span>Total Orders</span>
+                  <h3>84</h3>
+                  <small><TrendingUp size={14} />8.2% compared to previous period</small>
+                </article>
+
+                <article className="seller-report-stat">
+                  <div className="seller-report-stat-icon green">
+                    <BarChart3 size={22} />
+                  </div>
+                  <span>Average Daily Sales</span>
+                  <h3>{averageSales} units</h3>
+                  <small>Based on weekly sample data</small>
+                </article>
+              </div>
+
+              <article className="seller-panel seller-report-chart-panel">
+                <div className="seller-panel-heading">
+                  <div>
+                    <span className="seller-panel-eyebrow">SALES PERFORMANCE</span>
+                    <h3>Weekly Sales Overview</h3>
+                    <p>Daily sales activity from Monday to Sunday.</p>
+                  </div>
+                  <div className="seller-chart-legend">
+                    <span />
+                    Sales activity
+                  </div>
+                </div>
+
+                <div className="seller-report-chart">
+                  <div className="seller-chart-y-axis">
+                    <span>100</span><span>75</span><span>50</span><span>25</span><span>0</span>
+                  </div>
+                  <div className="seller-report-chart-main">
+                    <div className="seller-chart-grid-lines">
+                      <span /><span /><span /><span /><span />
+                    </div>
+                    <div className="seller-report-bars">
+                      {weeklySales.map((item) => (
+                        <div className="seller-report-bar-column" key={item.day}>
+                          <div className="seller-report-bar-track">
+                            <div
+                              className={`seller-report-bar ${item.value === 95 ? 'bar-highlight' : ''}`}
+                              style={{ height: `${item.value}%` }}
+                              title={`${item.value} sales units`}
+                            >
+                              <span className="seller-report-bar-tooltip">{item.value}</span>
+                            </div>
+                          </div>
+                          <span className="seller-report-day">{item.day}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="seller-chart-footer">
+                  <div><span>Total weekly sales</span><strong>{totalWeeklySales} units</strong></div>
+                  <div><span>Best sales day</span><strong>Saturday</strong></div>
+                  <div><span>Daily average</span><strong>{averageSales} units</strong></div>
+                </div>
+              </article>
+
+              <article className="seller-report-insight">
+                <div className="seller-report-insight-icon">
+                  <TrendingUp size={23} />
+                </div>
+                <div>
+                  <strong>Your weekly sales insight</strong>
+                  <p>
+                    Saturday is currently your strongest sales day in this
+                    sample report. Use this information to plan product
+                    promotions and inventory.
+                  </p>
+                </div>
+              </article>
+            </section>
+          )}
+
+          {/* STORE SETTINGS */}
+          {activePage === 'Store Settings' && (
+            <section className="seller-store-settings-page">
+              <div className="seller-product-page-heading">
+                <div>
+                  <span className="seller-eyebrow">STORE MANAGEMENT</span>
+                  <h2>Store Settings</h2>
+                  <p>Manage your furniture store information and contact details.</p>
+                </div>
+              </div>
+
+              {storeSaved && (
+                <div className="seller-form-success">
+                  <CheckCircle2 size={19} />
+                  Your store settings have been updated in this preview.
+                </div>
+              )}
+
+              <form className="seller-product-form seller-store-settings-form" onSubmit={handleStoreSave}>
+                <div className="seller-form-section-heading">
+                  <div>
+                    <span>01</span>
+                    <div>
+                      <h3>Store Information</h3>
+                      <p>Set the name and description customers see.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="seller-form-grid">
+                  <div className="seller-form-field seller-field-full">
+                    <label htmlFor="store-name">Store Name</label>
+                    <input
+                      id="store-name"
+                      name="storeName"
+                      value={storeForm.storeName}
+                      onChange={handleStoreFormChange}
+                      required
+                      placeholder="Enter your store name"
+                    />
+                  </div>
+
+                  <div className="seller-form-field seller-field-full">
+                    <label htmlFor="store-description">Store Description</label>
+                    <textarea
+                      id="store-description"
+                      name="description"
+                      rows={4}
+                      value={storeForm.description}
+                      onChange={handleStoreFormChange}
+                      placeholder="Tell customers about your store"
+                    />
+                  </div>
+                </div>
+
+                <div className="seller-form-divider" />
+
+                <div className="seller-form-section-heading">
+                  <div>
+                    <span>02</span>
+                    <div>
+                      <h3>Contact Information</h3>
+                      <p>Provide ways customers can contact your store.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="seller-form-grid">
+                  <div className="seller-form-field">
+                    <label htmlFor="store-email"><Mail size={15} /> Email Address</label>
+                    <input
+                      id="store-email"
+                      name="email"
+                      type="email"
+                      value={storeForm.email}
+                      onChange={handleStoreFormChange}
+                      placeholder="store@example.com"
+                    />
+                  </div>
+
+                  <div className="seller-form-field">
+                    <label htmlFor="store-phone"><Phone size={15} /> Phone Number</label>
+                    <input
+                      id="store-phone"
+                      name="phone"
+                      type="tel"
+                      value={storeForm.phone}
+                      onChange={handleStoreFormChange}
+                      placeholder="+251 9..."
+                    />
+                  </div>
+
+                  <div className="seller-form-field seller-field-full">
+                    <label htmlFor="store-location"><MapPin size={15} /> Store Location</label>
+                    <input
+                      id="store-location"
+                      name="location"
+                      value={storeForm.location}
+                      onChange={handleStoreFormChange}
+                      placeholder="City, area, or full address"
+                    />
+                  </div>
+                </div>
+
+                <div className="seller-form-actions">
+                  <button
+                    type="button"
+                    className="seller-cancel-button"
+                    onClick={() => {
+                      setStoreForm(initialStoreForm)
+                      setStoreSaved(false)
+                    }}
+                  >
+                    Reset Changes
+                  </button>
+
+                  <button type="submit" className="seller-submit-product">
+                    <Save size={18} />
+                    Save Store Settings
+                  </button>
+                </div>
+              </form>
+
+              <div className="seller-settings-notice">
+                <AlertTriangle size={19} />
+                <p>
+                  These settings are currently saved only in the page state.
+                  Firebase persistence and seller profile verification will be
+                  added during backend integration.
+                </p>
+              </div>
+            </section>
+          )}
+
+          {/* FOOTER */}
+          <footer className="seller-dashboard-footer">
+            <span>© 2026 Furniture Studio. All rights reserved.</span>
+            <span>Seller Workspace</span>
+          </footer>
+        </div>
+      </section>
+    </main>
+  )
+}
+
+export default SellerDashboard

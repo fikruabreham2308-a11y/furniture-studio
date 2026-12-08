@@ -1,0 +1,61 @@
+
+/* =========================================
+   FURNITURE STUDIO - DELIVERY DASHBOARD
+   Sidebar Overlap Fix Only
+========================================= */
+
+/* Main Dashboard Wrapper */
+.delivery-dashboard {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Main Content Area */
+.delivery-main {
+  flex: 1;
+  min-width: 0;
+  width: calc(100% - 275px);
+  margin-left: 275px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Dashboard Content */
+.delivery-content {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+/* =========================================
+   TABLET
+   Sidebar width: 255px
+========================================= */
+
+@media (max-width: 1100px) {
+  .delivery-main {
+    width: calc(100% - 255px);
+    margin-left: 255px;
+  }
+}
+
+/* =========================================
+   MOBILE
+   Sidebar becomes an overlay
+========================================= */
+
+@media (max-width: 768px) {
+  .delivery-main {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .delivery-content {
+    width: 100%;
+    min-width: 0;
+  }
+}

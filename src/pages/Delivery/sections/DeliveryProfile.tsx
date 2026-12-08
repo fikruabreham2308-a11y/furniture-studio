@@ -1,0 +1,745 @@
+
+import { useState } from 'react'
+import {
+  UserRound,
+  Mail,
+  Phone,
+  MapPin,
+  CalendarDays,
+  ShieldCheck,
+  Truck,
+  Bike,
+  Car,
+  Contact,
+  BriefcaseBusiness,
+  Clock,
+  Edit3,
+  Save,
+  X,
+  Camera,
+  CheckCircle2,
+  BadgeCheck,
+  Hash,
+  Building2,
+  AlertCircle,
+} from 'lucide-react'
+
+import './DeliveryProfile.css'
+
+interface DeliveryProfileData {
+  fullName: string
+  employeeId: string
+  email: string
+  phone: string
+  address: string
+  region: string
+  city: string
+  subCity: string
+  joinedDate: string
+  employmentType: string
+  accountStatus: 'Active' | 'Inactive'
+  vehicleType: string
+  vehicleRegistration: string
+  vehicleModel: string
+  emergencyName: string
+  emergencyPhone: string
+  emergencyRelationship: string
+}
+
+const initialProfile: DeliveryProfileData = {
+  fullName: 'Delivery User',
+  employeeId: 'DEL-2026-001',
+  email: 'delivery@furniturestudio.com',
+  phone: '+251 911 234 567',
+  address: 'Bole, Addis Ababa',
+  region: 'Addis Ababa',
+  city: 'Addis Ababa',
+  subCity: 'Bole',
+  joinedDate: 'January 15, 2026',
+  employmentType: 'Full Time',
+  accountStatus: 'Active',
+  vehicleType: 'Motorcycle',
+  vehicleRegistration: 'AA-12345',
+  vehicleModel: 'Bajaj Boxer',
+  emergencyName: 'Abebe Bekele',
+  emergencyPhone: '+251 912 345 678',
+  emergencyRelationship: 'Brother',
+}
+
+function DeliveryProfile() {
+  const [profile, setProfile] =
+    useState<DeliveryProfileData>(initialProfile)
+
+  const [formData, setFormData] =
+    useState<DeliveryProfileData>(initialProfile)
+
+  const [isEditing, setIsEditing] = useState(false)
+  const [saveMessage, setSaveMessage] = useState('')
+
+  const updateField = (
+    field: keyof DeliveryProfileData,
+    value: string,
+  ) => {
+    setFormData((previous) => ({
+      ...previous,
+      [field]: value,
+    }))
+  }
+
+  const handleEdit = () => {
+    setFormData(profile)
+    setSaveMessage('')
+    setIsEditing(true)
+  }
+
+  const handleCancel = () => {
+    setFormData(profile)
+    setIsEditing(false)
+    setSaveMessage('')
+  }
+
+  const handleSave = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    setProfile(formData)
+    setIsEditing(false)
+    setSaveMessage('Your profile changes have been saved in this session.')
+
+    window.setTimeout(() => {
+      setSaveMessage('')
+    }, 3500)
+  }
+
+  const getInitials = (name: string) =>
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join('')
+
+  return (
+    <section className="delivery-profile-section">
+
+      {/* PAGE HEADER */}
+      <div className="delivery-profile-header">
+
+        <div className="delivery-profile-heading">
+          <div className="delivery-profile-heading-icon">
+            <UserRound size={23} />
+          </div>
+
+          <div>
+            <h2>My Profile</h2>
+            <p>
+              Manage your personal information and delivery account details.
+            </p>
+          </div>
+        </div>
+
+        {!isEditing && (
+          <button
+            type="button"
+            className="delivery-profile-edit-btn"
+            onClick={handleEdit}
+          >
+            <Edit3 size={16} />
+            Edit Profile
+          </button>
+        )}
+
+      </div>
+
+      {/* SUCCESS MESSAGE */}
+      {saveMessage && (
+        <div className="delivery-profile-success">
+          <CheckCircle2 size={18} />
+          <span>{saveMessage}</span>
+        </div>
+      )}
+
+      {/* PROFILE HERO */}
+      <div className="delivery-profile-hero">
+
+        <div className="delivery-profile-avatar-area">
+
+          <div className="delivery-profile-avatar">
+            <span>{getInitials(profile.fullName)}</span>
+            <div className="delivery-profile-avatar-status" />
+          </div>
+
+          <div className="delivery-profile-identity">
+            <h3>{profile.fullName}</h3>
+            <p>
+              <Bike size={15} />
+              Delivery Personnel
+            </p>
+
+            <div className="delivery-profile-identity-tags">
+              <span>
+                <BadgeCheck size={13} />
+                {profile.employeeId}
+              </span>
+
+              <span className="delivery-profile-active-tag">
+                <span />
+                {profile.accountStatus}
+              </span>
+            </div>
+          </div>
+
+        </div>
+
+        <div className="delivery-profile-hero-details">
+
+          <div>
+            <span>EMPLOYMENT TYPE</span>
+            <strong>{profile.employmentType}</strong>
+          </div>
+
+          <div>
+            <span>JOINED DATE</span>
+            <strong>{profile.joinedDate}</strong>
+          </div>
+
+        </div>
+
+      </div>
+
+      {/* PROFILE FORM */}
+      <form
+        className="delivery-profile-form"
+        onSubmit={handleSave}
+      >
+
+        {/* PERSONAL INFORMATION */}
+        <div className="delivery-profile-card">
+
+          <div className="delivery-profile-card-header">
+            <div className="delivery-profile-card-title">
+              <div className="delivery-profile-card-icon">
+                <UserRound size={18} />
+              </div>
+
+              <div>
+                <h3>Personal Information</h3>
+                <p>Your basic identity and contact information.</p>
+              </div>
+            </div>
+
+            <span className="delivery-profile-section-label">
+              PERSONAL DETAILS
+            </span>
+          </div>
+
+          <div className="delivery-profile-fields">
+
+            <div className="delivery-profile-field">
+              <label htmlFor="delivery-full-name">Full Name</label>
+
+              <div className="delivery-profile-input-wrap">
+                <UserRound size={16} />
+
+                <input
+                  id="delivery-full-name"
+                  type="text"
+                  value={isEditing ? formData.fullName : profile.fullName}
+                  onChange={(event) =>
+                    updateField('fullName', event.target.value)
+                  }
+                  disabled={!isEditing}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="delivery-profile-field">
+              <label htmlFor="delivery-employee-id">Employee ID</label>
+
+              <div className="delivery-profile-input-wrap">
+                <Hash size={16} />
+
+                <input
+                  id="delivery-employee-id"
+                  type="text"
+                  value={profile.employeeId}
+                  disabled
+                />
+              </div>
+
+              <small>Employee ID is managed by Super Admin.</small>
+            </div>
+
+            <div className="delivery-profile-field">
+              <label htmlFor="delivery-email">Email Address</label>
+
+              <div className="delivery-profile-input-wrap">
+                <Mail size={16} />
+
+                <input
+                  id="delivery-email"
+                  type="email"
+                  value={isEditing ? formData.email : profile.email}
+                  onChange={(event) =>
+                    updateField('email', event.target.value)
+                  }
+                  disabled={!isEditing}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="delivery-profile-field">
+              <label htmlFor="delivery-phone">Phone Number</label>
+
+              <div className="delivery-profile-input-wrap">
+                <Phone size={16} />
+
+                <input
+                  id="delivery-phone"
+                  type="tel"
+                  value={isEditing ? formData.phone : profile.phone}
+                  onChange={(event) =>
+                    updateField('phone', event.target.value)
+                  }
+                  disabled={!isEditing}
+                  required
+                />
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+        {/* ADDRESS INFORMATION */}
+        <div className="delivery-profile-card">
+
+          <div className="delivery-profile-card-header">
+            <div className="delivery-profile-card-title">
+              <div className="delivery-profile-card-icon">
+                <MapPin size={18} />
+              </div>
+
+              <div>
+                <h3>Address Information</h3>
+                <p>Your current residential address.</p>
+              </div>
+            </div>
+
+            <span className="delivery-profile-section-label">
+              LOCATION
+            </span>
+          </div>
+
+          <div className="delivery-profile-fields">
+
+            <div className="delivery-profile-field">
+              <label htmlFor="delivery-region">Region</label>
+
+              <div className="delivery-profile-input-wrap">
+                <MapPin size={16} />
+
+                <input
+                  id="delivery-region"
+                  type="text"
+                  value={isEditing ? formData.region : profile.region}
+                  onChange={(event) =>
+                    updateField('region', event.target.value)
+                  }
+                  disabled={!isEditing}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="delivery-profile-field">
+              <label htmlFor="delivery-city">City</label>
+
+              <div className="delivery-profile-input-wrap">
+                <Building2 size={16} />
+
+                <input
+                  id="delivery-city"
+                  type="text"
+                  value={isEditing ? formData.city : profile.city}
+                  onChange={(event) =>
+                    updateField('city', event.target.value)
+                  }
+                  disabled={!isEditing}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="delivery-profile-field">
+              <label htmlFor="delivery-subcity">Sub City</label>
+
+              <div className="delivery-profile-input-wrap">
+                <MapPin size={16} />
+
+                <input
+                  id="delivery-subcity"
+                  type="text"
+                  value={isEditing ? formData.subCity : profile.subCity}
+                  onChange={(event) =>
+                    updateField('subCity', event.target.value)
+                  }
+                  disabled={!isEditing}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="delivery-profile-field">
+              <label htmlFor="delivery-address">Street / Full Address</label>
+
+              <div className="delivery-profile-input-wrap">
+                <MapPin size={16} />
+
+                <input
+                  id="delivery-address"
+                  type="text"
+                  value={isEditing ? formData.address : profile.address}
+                  onChange={(event) =>
+                    updateField('address', event.target.value)
+                  }
+                  disabled={!isEditing}
+                  required
+                />
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+        {/* VEHICLE INFORMATION */}
+        <div className="delivery-profile-card">
+
+          <div className="delivery-profile-card-header">
+            <div className="delivery-profile-card-title">
+              <div className="delivery-profile-card-icon">
+                <Truck size={18} />
+              </div>
+
+              <div>
+                <h3>Vehicle Information</h3>
+                <p>Vehicle details used for delivery assignments.</p>
+              </div>
+            </div>
+
+            <span className="delivery-profile-section-label">
+              TRANSPORT
+            </span>
+          </div>
+
+          <div className="delivery-profile-fields">
+
+            <div className="delivery-profile-field">
+              <label htmlFor="delivery-vehicle-type">Vehicle Type</label>
+
+              <div className="delivery-profile-input-wrap">
+                <Truck size={16} />
+
+                <select
+                  id="delivery-vehicle-type"
+                  value={isEditing ? formData.vehicleType : profile.vehicleType}
+                  onChange={(event) =>
+                    updateField('vehicleType', event.target.value)
+                  }
+                  disabled={!isEditing}
+                >
+                  <option value="Motorcycle">Motorcycle</option>
+                  <option value="Bicycle">Bicycle</option>
+                  <option value="Car">Car</option>
+                  <option value="Van">Van</option>
+                  <option value="Pickup Truck">Pickup Truck</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="delivery-profile-field">
+              <label htmlFor="delivery-vehicle-model">Vehicle Model</label>
+
+              <div className="delivery-profile-input-wrap">
+                <Car size={16} />
+
+                <input
+                  id="delivery-vehicle-model"
+                  type="text"
+                  value={
+                    isEditing ? formData.vehicleModel : profile.vehicleModel
+                  }
+                  onChange={(event) =>
+                    updateField('vehicleModel', event.target.value)
+                  }
+                  disabled={!isEditing}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="delivery-profile-field">
+              <label htmlFor="delivery-registration">
+                Registration Number
+              </label>
+
+              <div className="delivery-profile-input-wrap">
+                <Hash size={16} />
+
+                <input
+                  id="delivery-registration"
+                  type="text"
+                  value={
+                    isEditing
+                      ? formData.vehicleRegistration
+                      : profile.vehicleRegistration
+                  }
+                  onChange={(event) =>
+                    updateField('vehicleRegistration', event.target.value)
+                  }
+                  disabled={!isEditing}
+                  required
+                />
+              </div>
+            </div>
+
+          </div>
+
+          <div className="delivery-profile-info-note">
+            <AlertCircle size={16} />
+            <span>
+              Vehicle registration and type may require Super Admin
+              verification before they are used for assignments.
+            </span>
+          </div>
+
+        </div>
+
+        {/* EMERGENCY CONTACT */}
+        <div className="delivery-profile-card">
+
+          <div className="delivery-profile-card-header">
+            <div className="delivery-profile-card-title">
+              <div className="delivery-profile-card-icon">
+                <Contact size={18} />
+              </div>
+
+              <div>
+                <h3>Emergency Contact</h3>
+                <p>Person to contact in case of an emergency.</p>
+              </div>
+            </div>
+
+            <span className="delivery-profile-section-label">
+              EMERGENCY
+            </span>
+          </div>
+
+          <div className="delivery-profile-fields">
+
+            <div className="delivery-profile-field">
+              <label htmlFor="delivery-emergency-name">
+                Contact Full Name
+              </label>
+
+              <div className="delivery-profile-input-wrap">
+                <UserRound size={16} />
+
+                <input
+                  id="delivery-emergency-name"
+                  type="text"
+                  value={
+                    isEditing
+                      ? formData.emergencyName
+                      : profile.emergencyName
+                  }
+                  onChange={(event) =>
+                    updateField('emergencyName', event.target.value)
+                  }
+                  disabled={!isEditing}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="delivery-profile-field">
+              <label htmlFor="delivery-emergency-phone">
+                Contact Phone
+              </label>
+
+              <div className="delivery-profile-input-wrap">
+                <Phone size={16} />
+
+                <input
+                  id="delivery-emergency-phone"
+                  type="tel"
+                  value={
+                    isEditing
+                      ? formData.emergencyPhone
+                      : profile.emergencyPhone
+                  }
+                  onChange={(event) =>
+                    updateField('emergencyPhone', event.target.value)
+                  }
+                  disabled={!isEditing}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="delivery-profile-field">
+              <label htmlFor="delivery-emergency-relationship">
+                Relationship
+              </label>
+
+              <div className="delivery-profile-input-wrap">
+                <Contact size={16} />
+
+                <input
+                  id="delivery-emergency-relationship"
+                  type="text"
+                  value={
+                    isEditing
+                      ? formData.emergencyRelationship
+                      : profile.emergencyRelationship
+                  }
+                  onChange={(event) =>
+                    updateField('emergencyRelationship', event.target.value)
+                  }
+                  disabled={!isEditing}
+                  required
+                />
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+        {/* ACCOUNT INFORMATION */}
+        <div className="delivery-profile-card">
+
+          <div className="delivery-profile-card-header">
+            <div className="delivery-profile-card-title">
+              <div className="delivery-profile-card-icon">
+                <ShieldCheck size={18} />
+              </div>
+
+              <div>
+                <h3>Account Information</h3>
+                <p>Your employment and account status.</p>
+              </div>
+            </div>
+
+            <span className="delivery-profile-section-label">
+              ACCOUNT
+            </span>
+          </div>
+
+          <div className="delivery-profile-account-grid">
+
+            <div className="delivery-profile-account-item">
+              <div className="delivery-profile-account-icon">
+                <ShieldCheck size={17} />
+              </div>
+
+              <div>
+                <span>Account Status</span>
+                <strong className="delivery-profile-account-active">
+                  {profile.accountStatus}
+                </strong>
+              </div>
+            </div>
+
+            <div className="delivery-profile-account-item">
+              <div className="delivery-profile-account-icon">
+                <BriefcaseBusiness size={17} />
+              </div>
+
+              <div>
+                <span>Employment Type</span>
+                <strong>{profile.employmentType}</strong>
+              </div>
+            </div>
+
+            <div className="delivery-profile-account-item">
+              <div className="delivery-profile-account-icon">
+                <CalendarDays size={17} />
+              </div>
+
+              <div>
+                <span>Joined Date</span>
+                <strong>{profile.joinedDate}</strong>
+              </div>
+            </div>
+
+            <div className="delivery-profile-account-item">
+              <div className="delivery-profile-account-icon">
+                <Clock size={17} />
+              </div>
+
+              <div>
+                <span>Account Role</span>
+                <strong>Delivery Personnel</strong>
+              </div>
+            </div>
+
+          </div>
+
+          <div className="delivery-profile-security-note">
+            <ShieldCheck size={17} />
+            <div>
+              <strong>Protected Account Information</strong>
+              <p>
+                Employee ID, account status, employment type and joined date
+                are managed by Super Admin. Contact your administrator if
+                any of these details are incorrect.
+              </p>
+            </div>
+          </div>
+
+        </div>
+
+        {/* FORM ACTIONS */}
+        {isEditing && (
+          <div className="delivery-profile-form-actions">
+
+            <button
+              type="button"
+              className="delivery-profile-cancel-btn"
+              onClick={handleCancel}
+            >
+              <X size={16} />
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              className="delivery-profile-save-btn"
+            >
+              <Save size={16} />
+              Save Changes
+            </button>
+
+          </div>
+        )}
+
+      </form>
+
+      {/* FOOTER NOTE */}
+      <div className="delivery-profile-footer-note">
+        <ShieldCheck size={16} />
+        <span>
+          Your personal information should only be accessible to authorized
+          Furniture Studio administrators.
+        </span>
+      </div>
+
+    </section>
+  )
+}
+
+export default DeliveryProfile

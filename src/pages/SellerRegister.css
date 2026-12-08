@@ -1,0 +1,640 @@
+
+/* =========================================
+   SELLER REGISTRATION PAGE
+========================================= */
+
+.seller-register-page {
+  width: 100%;
+  min-height: 850px;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  background: #f8f3eb;
+  overflow: hidden;
+  font-family: 'DM Sans', sans-serif;
+}
+
+/* =========================================
+   HERO SECTION
+========================================= */
+
+.seller-register-hero {
+  position: relative;
+  min-height: 850px;
+  display: flex;
+  align-items: center;
+  padding: 65px 7%;
+  overflow: hidden;
+  color: #fff;
+  isolation: isolate;
+}
+
+.seller-hero-image {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.seller-hero-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(38, 25, 16, 0.78) 0%,
+      rgba(50, 32, 19, 0.57) 60%,
+      rgba(50, 32, 19, 0.28) 100%
+    );
+}
+
+.seller-hero-content {
+  width: 100%;
+  max-width: 650px;
+  position: relative;
+  z-index: 1;
+}
+
+/* Eyebrow */
+
+.seller-register-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 19px;
+  border-radius: 50px;
+  background: rgba(255, 245, 229, 0.95);
+  color: #80501f;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+/* Hero heading */
+
+.seller-register-hero h1 {
+  margin: 32px 0 23px;
+  color: #fff;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(43px, 5.2vw, 72px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -2px;
+}
+
+.seller-register-hero h1 span {
+  display: block;
+}
+
+.seller-register-hero h1 em {
+  color: #d8a45f;
+  font-style: italic;
+}
+
+/* Description */
+
+.seller-hero-description {
+  max-width: 540px;
+  color: #f2e9dc;
+  font-size: 16px;
+  line-height: 1.8;
+}
+
+/* Benefits */
+
+.seller-benefits {
+  display: flex;
+  align-items: flex-start;
+  gap: 35px;
+  margin-top: 43px;
+}
+
+.seller-benefit {
+  flex: 1;
+  text-align: center;
+}
+
+.seller-benefit-icon {
+  width: 62px;
+  height: 62px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: #f1d9b4;
+  color: #563518;
+  transition: 0.3s ease;
+}
+
+.seller-benefit:hover .seller-benefit-icon {
+  transform: translateY(-5px);
+  background: #d6a15e;
+  color: #fff;
+}
+
+.seller-benefit h3 {
+  margin: 0 0 4px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.seller-benefit p {
+  margin: 0;
+  color: #eee2d2;
+  font-size: 13px;
+}
+
+.seller-hero-bottom {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 48px;
+  color: #f4e3cd;
+  font-size: 13px;
+}
+
+.seller-hero-bottom svg {
+  color: #e1b16f;
+}
+
+/* =========================================
+   FORM SECTION
+========================================= */
+
+.seller-form-section {
+  align-self: center;
+  margin: 35px 6%;
+  padding: 42px 38px;
+  background: #fff;
+  border: 1px solid rgba(166, 124, 66, 0.1);
+  border-radius: 25px;
+  box-shadow: 0 18px 60px rgba(53, 36, 19, 0.1);
+}
+
+/* Form heading */
+
+.seller-form-heading {
+  margin-bottom: 32px;
+  text-align: center;
+}
+
+.seller-form-icon {
+  width: 66px;
+  height: 66px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  background: #f7e6d0;
+  color: #a66c30;
+}
+
+.seller-heading-label {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 13px;
+  color: #aa7134;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.seller-heading-label span {
+  width: 32px;
+  height: 1px;
+  background: #c58c4b;
+}
+
+.seller-form-heading h2 {
+  margin: 13px 0 8px;
+  color: #25221e;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(25px, 2.4vw, 34px);
+  font-weight: 700;
+}
+
+.seller-form-heading p {
+  margin: 0;
+  color: #81786d;
+  font-size: 13px;
+}
+
+/* =========================================
+   FORM GRID
+========================================= */
+
+.seller-form {
+  display: flex;
+  flex-direction: column;
+  gap: 19px;
+}
+
+.seller-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 21px 18px;
+}
+
+.seller-field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: #302a23;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.seller-field > span b {
+  color: #d94b3e;
+}
+
+.seller-field > span small {
+  color: #928679;
+  font-weight: 400;
+}
+
+/* Input */
+
+.seller-input {
+  min-height: 49px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 13px;
+  border: 1px solid #e3d9cc;
+  border-radius: 9px;
+  background: #fffdfa;
+  color: #9c6935;
+  transition: 0.25s ease;
+}
+
+.seller-input:focus-within {
+  border-color: #b57c3b;
+  box-shadow: 0 0 0 3px rgba(181, 124, 59, 0.12);
+  background: #fff;
+}
+
+.seller-input > svg {
+  flex-shrink: 0;
+}
+
+.seller-input input,
+.seller-input select,
+.seller-input textarea {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #342c24;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.seller-input input {
+  min-width: 0;
+  height: 47px;
+}
+
+.seller-input input::placeholder,
+.seller-input textarea::placeholder {
+  color: #a79b8e;
+}
+
+/* Select */
+
+.seller-select-wrapper select {
+  height: 47px;
+  cursor: pointer;
+}
+
+/* Textarea */
+
+.seller-description-field {
+  margin-top: 2px;
+}
+
+.seller-textarea-wrapper {
+  align-items: flex-start;
+  padding-top: 13px;
+}
+
+.seller-textarea-wrapper textarea {
+  min-height: 65px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+/* =========================================
+   DOCUMENT UPLOAD
+========================================= */
+
+.seller-upload-field {
+  margin-top: 1px;
+}
+
+.seller-upload-box {
+  min-height: 105px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 15px;
+  border: 1px dashed #cdb89f;
+  border-radius: 10px;
+  background: #fdfaf6;
+  color: #9c6935;
+  text-align: center;
+  cursor: pointer;
+  transition: 0.25s ease;
+}
+
+.seller-upload-box:hover {
+  border-color: #a66c30;
+  background: #f8f0e5;
+}
+
+.seller-upload-box input {
+  display: none;
+}
+
+.seller-upload-box strong {
+  max-width: 100%;
+  overflow: hidden;
+  color: #4d3927;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.seller-upload-box > span {
+  color: #897d70;
+  font-size: 11px;
+}
+
+.seller-upload-box small {
+  color: #aaa094;
+  font-size: 10px;
+}
+
+/* =========================================
+   SUBMIT BUTTON
+========================================= */
+
+.seller-submit-button {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #a96d2e, #bd843e);
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: 0.3s ease;
+}
+
+.seller-submit-button:hover {
+  background: linear-gradient(110deg, #875222, #a66c30);
+  box-shadow: 0 9px 22px rgba(166, 108, 48, 0.2);
+  transform: translateY(-2px);
+}
+
+.seller-submit-button svg {
+  transition: transform 0.25s ease;
+}
+
+.seller-submit-button:hover svg {
+  transform: translateX(5px);
+}
+
+/* Security note */
+
+.seller-form-note {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: #8c8277;
+  font-size: 10px;
+  text-align: center;
+  line-height: 1.6;
+}
+
+.seller-form-note svg {
+  flex-shrink: 0;
+  color: #a66c30;
+}
+
+/* =========================================
+   SUCCESS PAGE
+========================================= */
+
+.seller-success-page {
+  min-height: 75vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 55px 20px;
+}
+
+.seller-success {
+  width: 100%;
+  max-width: 560px;
+  padding: 55px 40px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.07);
+  text-align: center;
+}
+
+.seller-success-icon {
+  width: 85px;
+  height: 85px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 20px;
+  border-radius: 50%;
+  background: #f7ead8;
+  color: #a66c30;
+}
+
+.seller-success-label {
+  color: #a66c30;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.seller-success h1 {
+  margin: 15px 0;
+  color: #29241f;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 34px;
+}
+
+.seller-success p {
+  color: #82796e;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.seller-success-small {
+  margin-bottom: 30px;
+}
+
+.seller-success .seller-submit-button {
+  max-width: 250px;
+  margin: 0 auto;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1100px) {
+  .seller-register-page {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .seller-register-hero {
+    padding: 50px 6%;
+  }
+
+  .seller-register-hero h1 {
+    font-size: 48px;
+  }
+
+  .seller-benefits {
+    gap: 15px;
+  }
+
+  .seller-form-section {
+    margin: 25px 4%;
+    padding: 32px 25px;
+  }
+}
+
+/* Tablet */
+
+@media (max-width: 850px) {
+  .seller-register-page {
+    grid-template-columns: 1fr;
+  }
+
+  .seller-register-hero {
+    min-height: 570px;
+    padding: 65px 8%;
+  }
+
+  .seller-register-hero h1 {
+    max-width: 650px;
+    font-size: clamp(43px, 7vw, 65px);
+  }
+
+  .seller-hero-content {
+    max-width: 650px;
+  }
+
+  .seller-form-section {
+    width: min(650px, 92%);
+    margin: 35px auto;
+    padding: 40px;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 550px) {
+  .seller-register-hero {
+    min-height: 530px;
+    padding: 45px 6%;
+  }
+
+  .seller-register-hero h1 {
+    margin: 25px 0 17px;
+    font-size: 42px;
+    letter-spacing: -1px;
+  }
+
+  .seller-hero-description {
+    font-size: 14px;
+  }
+
+  .seller-benefits {
+    gap: 8px;
+    margin-top: 30px;
+  }
+
+  .seller-benefit-icon {
+    width: 49px;
+    height: 49px;
+  }
+
+  .seller-benefit-icon svg {
+    width: 20px;
+  }
+
+  .seller-benefit h3 {
+    font-size: 12px;
+  }
+
+  .seller-benefit p {
+    font-size: 11px;
+  }
+
+  .seller-hero-bottom {
+    margin-top: 32px;
+    font-size: 11px;
+  }
+
+  .seller-form-section {
+    width: 94%;
+    margin: 22px auto;
+    padding: 30px 19px;
+    border-radius: 17px;
+  }
+
+  .seller-form-grid {
+    grid-template-columns: 1fr;
+    gap: 17px;
+  }
+
+  .seller-form-heading h2 {
+    font-size: 27px;
+  }
+
+  .seller-heading-label {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+  }
+
+  .seller-success {
+    padding: 40px 22px;
+  }
+
+  .seller-success h1 {
+    font-size: 28px;
+  }
+}
+
+@media (max-width: 360px) {
+  .seller-register-hero h1 {
+    font-size: 36px;
+  }
+
+  .seller-form-section {
+    padding: 26px 15px;
+  }
+}

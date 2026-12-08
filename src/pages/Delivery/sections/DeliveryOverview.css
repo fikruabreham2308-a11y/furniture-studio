@@ -1,0 +1,852 @@
+
+/* =========================================
+   DELIVERY OVERVIEW
+========================================= */
+
+.delivery-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+  width: 100%;
+  min-width: 0;
+  animation: deliveryOverviewFade 0.4s ease;
+}
+
+@keyframes deliveryOverviewFade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================================
+   WELCOME SECTION
+========================================= */
+
+.delivery-welcome-section {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 225px;
+  padding: 32px 38px;
+  overflow: hidden;
+  color: #ffffff;
+  background: linear-gradient(115deg, #143c29 0%, #20583a 58%, #2b7049 100%);
+  border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(20, 60, 41, 0.13);
+}
+
+.delivery-welcome-section::before {
+  position: absolute;
+  top: -130px;
+  right: 20%;
+  width: 330px;
+  height: 330px;
+  content: '';
+  background: rgba(255, 255, 255, 0.045);
+  border-radius: 50%;
+}
+
+.delivery-welcome-section::after {
+  position: absolute;
+  right: -90px;
+  bottom: -180px;
+  width: 400px;
+  height: 400px;
+  content: '';
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 50%;
+}
+
+.delivery-welcome-content {
+  position: relative;
+  z-index: 2;
+  max-width: 620px;
+}
+
+.delivery-welcome-label {
+  display: inline-block;
+  margin-bottom: 15px;
+  color: #e4c579;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.delivery-welcome-content h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 29px;
+  font-weight: 750;
+  line-height: 1.3;
+  letter-spacing: -0.8px;
+}
+
+.delivery-welcome-content h2 span {
+  color: #e5c579;
+}
+
+.delivery-welcome-content p {
+  max-width: 490px;
+  margin: 12px 0 22px;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.delivery-welcome-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 19px;
+}
+
+.delivery-welcome-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: rgba(255, 255, 255, 0.83);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.delivery-account-status {
+  padding: 7px 11px;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 30px;
+}
+
+.delivery-online-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  background: #64d995;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(100, 217, 149, 0.14);
+}
+
+/* Welcome illustration */
+
+.delivery-welcome-illustration {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 210px;
+  height: 170px;
+  margin-right: 25px;
+}
+
+.delivery-welcome-circle {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 130px;
+  height: 130px;
+  color: #e6c579;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.19);
+  border-radius: 50%;
+  backdrop-filter: blur(8px);
+}
+
+.delivery-welcome-decoration {
+  position: absolute;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+}
+
+.decoration-one {
+  width: 175px;
+  height: 175px;
+}
+
+.decoration-two {
+  width: 205px;
+  height: 205px;
+}
+
+/* =========================================
+   STATISTICS GRID
+========================================= */
+
+.delivery-overview-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+/* =========================================
+   MIDDLE SECTION
+========================================= */
+
+.delivery-overview-middle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  align-items: stretch;
+}
+
+/* Shared headings */
+
+.delivery-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.delivery-section-heading h3 {
+  margin: 0;
+  color: #1c422d;
+  font-size: 16px;
+  font-weight: 750;
+  letter-spacing: -0.3px;
+}
+
+.delivery-section-heading p {
+  margin: 6px 0 0;
+  color: #929d95;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   PERFORMANCE CARD
+========================================= */
+
+.delivery-performance-card,
+.delivery-daily-summary {
+  min-width: 0;
+  padding: 24px;
+  background: #ffffff;
+  border: 1px solid #e9eee9;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(20, 45, 30, 0.04);
+}
+
+.delivery-performance-icon,
+.delivery-summary-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  color: #b58b35;
+  background: #fbf4e5;
+  border-radius: 11px;
+}
+
+.delivery-performance-score {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 27px;
+}
+
+.delivery-performance-score > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.delivery-performance-number {
+  color: #1b5032;
+  font-size: 39px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -1.5px;
+}
+
+.delivery-performance-caption {
+  color: #89958c;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.delivery-performance-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 10px;
+  color: #19814b;
+  background: #eaf7ef;
+  border-radius: 30px;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+/* Progress bar */
+
+.delivery-performance-progress {
+  margin-top: 22px;
+}
+
+.delivery-performance-progress-track {
+  width: 100%;
+  height: 9px;
+  overflow: hidden;
+  background: #edf1ed;
+  border-radius: 20px;
+}
+
+.delivery-performance-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #1d7041, #63b77d);
+  border-radius: 20px;
+  transition: width 0.6s ease;
+}
+
+.delivery-performance-progress-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 9px;
+  color: #9aa49c;
+  font-size: 10px;
+}
+
+/* Performance divider */
+
+.delivery-performance-divider {
+  height: 1px;
+  margin: 23px 0 19px;
+  background: #edf0ed;
+}
+
+/* Performance details */
+
+.delivery-performance-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+.delivery-performance-details > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.performance-detail-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 37px;
+  height: 37px;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+
+.performance-detail-icon.completed {
+  color: #19814b;
+  background: #eaf7ef;
+}
+
+.performance-detail-icon.failed {
+  color: #d45c5c;
+  background: #fff0f0;
+}
+
+.delivery-performance-details strong {
+  display: block;
+  color: #244332;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.delivery-performance-details span:last-child {
+  display: block;
+  margin-top: 3px;
+  color: #929d95;
+  font-size: 10px;
+}
+
+/* =========================================
+   DAILY SUMMARY
+========================================= */
+
+.delivery-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 19px;
+}
+
+.delivery-summary-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid #f0f2f0;
+}
+
+.delivery-summary-item:last-child {
+  border-bottom: none;
+}
+
+.delivery-summary-item-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 39px;
+  height: 39px;
+  flex-shrink: 0;
+  border-radius: 11px;
+}
+
+.delivery-summary-item-icon.assigned {
+  color: #b58b35;
+  background: #fbf4e5;
+}
+
+.delivery-summary-item-icon.active {
+  color: #3478c5;
+  background: #edf4fd;
+}
+
+.delivery-summary-item-icon.complete {
+  color: #19814b;
+  background: #eaf7ef;
+}
+
+.delivery-summary-item-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+
+.delivery-summary-item-info strong {
+  color: #34483a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.delivery-summary-item-info span {
+  color: #929d95;
+  font-size: 10px;
+}
+
+.delivery-summary-number {
+  color: #204a32;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+/* Daily summary footer */
+
+.delivery-summary-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 13px;
+  padding: 12px;
+  color: #8d6d30;
+  background: #fbf6e9;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.delivery-summary-footer span {
+  flex: 1;
+}
+
+.delivery-summary-footer strong {
+  color: #8b6828;
+  font-size: 12px;
+}
+
+/* =========================================
+   QUICK INSIGHTS
+========================================= */
+
+.delivery-quick-insights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.delivery-insight-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 19px;
+  background: #ffffff;
+  border: 1px solid #e9eee9;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(20, 45, 30, 0.035);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.delivery-insight-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 9px 20px rgba(20, 45, 30, 0.07);
+}
+
+.delivery-insight-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 45px;
+  height: 45px;
+  flex-shrink: 0;
+  border-radius: 12px;
+}
+
+.delivery-insight-icon.gold {
+  color: #b58b35;
+  background: #fbf4e5;
+}
+
+.delivery-insight-icon.green {
+  color: #19814b;
+  background: #eaf7ef;
+}
+
+.delivery-insight-icon.blue {
+  color: #3478c5;
+  background: #edf4fd;
+}
+
+.delivery-insight-card > div:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+}
+
+.delivery-insight-card span {
+  color: #929d95;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.delivery-insight-card strong {
+  overflow: hidden;
+  color: #234332;
+  font-size: 15px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delivery-insight-card small {
+  color: #9ba59e;
+  font-size: 10px;
+}
+
+/* =========================================
+   RECENT DELIVERIES
+========================================= */
+
+.delivery-recent-section {
+  width: 100%;
+  min-width: 0;
+}
+
+/* =========================================
+   OVERVIEW FOOTER
+========================================= */
+
+.delivery-overview-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 5px 2px;
+  color: #929d95;
+  font-size: 10px;
+}
+
+.delivery-overview-footer > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #577161;
+  font-weight: 700;
+}
+
+/* =========================================
+   DARK MODE
+========================================= */
+
+.delivery-dark .delivery-performance-card,
+.delivery-dark .delivery-daily-summary,
+.delivery-dark .delivery-insight-card {
+  background: #192a21;
+  border-color: #2a3d31;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.delivery-dark .delivery-section-heading h3 {
+  color: #edf4ee;
+}
+
+.delivery-dark .delivery-section-heading p,
+.delivery-dark .delivery-performance-caption,
+.delivery-dark .delivery-performance-progress-labels,
+.delivery-dark .delivery-insight-card span,
+.delivery-dark .delivery-insight-card small {
+  color: #91a096;
+}
+
+.delivery-dark .delivery-performance-number,
+.delivery-dark .delivery-performance-details strong,
+.delivery-dark .delivery-summary-number,
+.delivery-dark .delivery-insight-card strong {
+  color: #e2ede4;
+}
+
+.delivery-dark .delivery-performance-divider {
+  background: #304237;
+}
+
+.delivery-dark .delivery-performance-progress-track {
+  background: #304237;
+}
+
+.delivery-dark .delivery-performance-progress-fill {
+  background: linear-gradient(90deg, #328d58, #75ca91);
+}
+
+.delivery-dark .delivery-performance-icon,
+.delivery-dark .delivery-summary-icon,
+.delivery-dark .delivery-insight-icon.gold {
+  color: #e6c16e;
+  background: rgba(184, 135, 37, 0.16);
+}
+
+.delivery-dark .delivery-summary-item {
+  border-bottom-color: #2b3b31;
+}
+
+.delivery-dark .delivery-summary-item-info strong {
+  color: #dce7de;
+}
+
+.delivery-dark .delivery-summary-item-info span {
+  color: #91a096;
+}
+
+.delivery-dark .delivery-summary-item-icon.assigned {
+  color: #e6c16e;
+  background: rgba(184, 135, 37, 0.16);
+}
+
+.delivery-dark .delivery-summary-item-icon.active,
+.delivery-dark .delivery-insight-icon.blue {
+  color: #83b8f0;
+  background: rgba(52, 120, 197, 0.16);
+}
+
+.delivery-dark .delivery-summary-item-icon.complete,
+.delivery-dark .delivery-insight-icon.green {
+  color: #7ed5a0;
+  background: rgba(38, 153, 91, 0.16);
+}
+
+.delivery-dark .delivery-performance-badge {
+  color: #8bd3a5;
+  background: rgba(38, 153, 91, 0.16);
+}
+
+.delivery-dark .delivery-performance-details .completed {
+  color: #7ed5a0;
+  background: rgba(38, 153, 91, 0.16);
+}
+
+.delivery-dark .delivery-performance-details .failed {
+  color: #f08a8a;
+  background: rgba(211, 75, 75, 0.15);
+}
+
+.delivery-dark .delivery-summary-footer {
+  color: #e0c16f;
+  background: rgba(184, 135, 37, 0.13);
+}
+
+.delivery-dark .delivery-summary-footer strong {
+  color: #e6c16e;
+}
+
+.delivery-dark .delivery-overview-footer {
+  color: #91a096;
+}
+
+.delivery-dark .delivery-overview-footer > span:first-child {
+  color: #9dc5a8;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1200px) {
+  .delivery-overview-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .delivery-welcome-section {
+    padding: 28px;
+  }
+
+  .delivery-welcome-illustration {
+    margin-right: 5px;
+  }
+}
+
+@media (max-width: 900px) {
+  .delivery-overview-middle {
+    grid-template-columns: 1fr;
+  }
+
+  .delivery-quick-insights {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .delivery-quick-insights .delivery-insight-card:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 768px) {
+  .delivery-overview {
+    gap: 19px;
+  }
+
+  .delivery-welcome-section {
+    min-height: 200px;
+    padding: 25px;
+  }
+
+  .delivery-welcome-content h2 {
+    font-size: 24px;
+  }
+
+  .delivery-welcome-content p {
+    font-size: 12px;
+  }
+
+  .delivery-welcome-illustration {
+    width: 140px;
+    height: 140px;
+  }
+
+  .delivery-welcome-circle {
+    width: 100px;
+    height: 100px;
+  }
+
+  .delivery-welcome-circle svg {
+    width: 48px;
+    height: 48px;
+  }
+
+  .decoration-one {
+    width: 130px;
+    height: 130px;
+  }
+
+  .decoration-two {
+    width: 155px;
+    height: 155px;
+  }
+
+  .delivery-performance-card,
+  .delivery-daily-summary {
+    padding: 20px;
+  }
+}
+
+@media (max-width: 560px) {
+  .delivery-overview-stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 11px;
+  }
+
+  .delivery-welcome-section {
+    min-height: auto;
+    padding: 23px 20px;
+  }
+
+  .delivery-welcome-content {
+    max-width: 100%;
+  }
+
+  .delivery-welcome-content h2 {
+    font-size: 21px;
+  }
+
+  .delivery-welcome-content p {
+    margin-bottom: 17px;
+  }
+
+  .delivery-welcome-meta {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .delivery-welcome-illustration {
+    display: none;
+  }
+
+  .delivery-quick-insights {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+  .delivery-quick-insights .delivery-insight-card:last-child {
+    grid-column: auto;
+  }
+
+  .delivery-insight-card {
+    padding: 15px;
+  }
+
+  .delivery-performance-card,
+  .delivery-daily-summary {
+    padding: 17px;
+  }
+
+  .delivery-performance-number {
+    font-size: 34px;
+  }
+
+  .delivery-overview-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 380px) {
+  .delivery-overview-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .delivery-performance-details {
+    gap: 8px;
+  }
+
+  .delivery-summary-item {
+    gap: 8px;
+  }
+}

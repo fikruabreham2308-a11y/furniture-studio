@@ -1,0 +1,295 @@
+
+/* =========================================
+   DELIVERY STAT CARD
+========================================= */
+
+.delivery-stat-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 185px;
+  padding: 22px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #e9eee9;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(20, 45, 30, 0.045);
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.delivery-stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 28px rgba(20, 45, 30, 0.09);
+  border-color: #d5e2d8;
+}
+
+/* Top section */
+
+.delivery-stat-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.delivery-stat-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  transition: transform 0.25s ease;
+}
+
+.delivery-stat-card:hover .delivery-stat-icon {
+  transform: scale(1.08);
+}
+
+.delivery-stat-menu-label {
+  color: #929b94;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+}
+
+/* Content */
+
+.delivery-stat-content {
+  margin-top: 18px;
+}
+
+.delivery-stat-title {
+  margin: 0 0 7px;
+  color: #78827b;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.delivery-stat-value {
+  margin: 0;
+  color: #173d2b;
+  font-size: 29px;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -0.8px;
+  overflow-wrap: anywhere;
+}
+
+/* Footer */
+
+.delivery-stat-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 1px solid #f0f2ef;
+}
+
+.delivery-stat-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.delivery-stat-trend.positive {
+  color: #16834b;
+}
+
+.delivery-stat-trend.negative {
+  color: #d34b4b;
+}
+
+.delivery-stat-trend.neutral {
+  color: #8a938d;
+}
+
+.delivery-stat-description {
+  color: #929b94;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* =========================================
+   COLOR VARIANTS
+========================================= */
+
+/* Green */
+
+.delivery-stat-green .delivery-stat-icon {
+  color: #16834b;
+  background: #e9f6ee;
+}
+
+.delivery-stat-green:hover {
+  border-color: #b9dfc7;
+}
+
+/* Gold */
+
+.delivery-stat-gold .delivery-stat-icon {
+  color: #b88725;
+  background: #fbf3df;
+}
+
+.delivery-stat-gold:hover {
+  border-color: #ead7a7;
+}
+
+/* Blue */
+
+.delivery-stat-blue .delivery-stat-icon {
+  color: #3478c5;
+  background: #eaf2fc;
+}
+
+.delivery-stat-blue:hover {
+  border-color: #c4d9f4;
+}
+
+/* Orange */
+
+.delivery-stat-orange .delivery-stat-icon {
+  color: #d97732;
+  background: #fff0e5;
+}
+
+.delivery-stat-orange:hover {
+  border-color: #f4d0b5;
+}
+
+/* Purple */
+
+.delivery-stat-purple .delivery-stat-icon {
+  color: #8061c5;
+  background: #f1ecfb;
+}
+
+.delivery-stat-purple:hover {
+  border-color: #d9cef2;
+}
+
+/* =========================================
+   DARK MODE
+========================================= */
+
+.delivery-dark .delivery-stat-card {
+  background: #192a21;
+  border-color: #2a3d31;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.delivery-dark .delivery-stat-card:hover {
+  border-color: #49634f;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+}
+
+.delivery-dark .delivery-stat-title {
+  color: #aab7ae;
+}
+
+.delivery-dark .delivery-stat-value {
+  color: #f0f5f1;
+}
+
+.delivery-dark .delivery-stat-menu-label,
+.delivery-dark .delivery-stat-description {
+  color: #8e9c92;
+}
+
+.delivery-dark .delivery-stat-footer {
+  border-top-color: #2b3b31;
+}
+
+/* Dark mode icon backgrounds */
+
+.delivery-dark .delivery-stat-green .delivery-stat-icon {
+  color: #6bd49a;
+  background: rgba(38, 153, 91, 0.16);
+}
+
+.delivery-dark .delivery-stat-gold .delivery-stat-icon {
+  color: #e6c16e;
+  background: rgba(184, 135, 37, 0.16);
+}
+
+.delivery-dark .delivery-stat-blue .delivery-stat-icon {
+  color: #83b8f0;
+  background: rgba(52, 120, 197, 0.16);
+}
+
+.delivery-dark .delivery-stat-orange .delivery-stat-icon {
+  color: #f1a36c;
+  background: rgba(217, 119, 50, 0.16);
+}
+
+.delivery-dark .delivery-stat-purple .delivery-stat-icon {
+  color: #b49be9;
+  background: rgba(128, 97, 197, 0.16);
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1200px) {
+  .delivery-stat-card {
+    min-height: 175px;
+    padding: 19px;
+  }
+
+  .delivery-stat-value {
+    font-size: 26px;
+  }
+}
+
+@media (max-width: 768px) {
+  .delivery-stat-card {
+    min-height: 165px;
+    padding: 17px;
+    border-radius: 14px;
+  }
+
+  .delivery-stat-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .delivery-stat-value {
+    font-size: 25px;
+  }
+
+  .delivery-stat-title {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .delivery-stat-card {
+    min-height: 155px;
+    padding: 15px;
+  }
+
+  .delivery-stat-value {
+    font-size: 23px;
+  }
+
+  .delivery-stat-footer {
+    gap: 5px;
+  }
+
+  .delivery-stat-description,
+  .delivery-stat-trend {
+    font-size: 10px;
+  }
+}

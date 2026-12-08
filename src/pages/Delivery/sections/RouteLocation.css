@@ -1,0 +1,1648 @@
+
+/* =========================================
+   ROUTE & LOCATION - MAIN SECTION
+========================================= */
+
+.route-location-section {
+  width: 100%;
+  min-width: 0;
+  color: #263b30;
+  animation: routeLocationFade 0.4s ease;
+}
+
+@keyframes routeLocationFade {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================================
+   PAGE HEADER
+========================================= */
+
+.route-location-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.route-location-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.route-location-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 49px;
+  height: 49px;
+  flex-shrink: 0;
+  color: #ffffff;
+  background: linear-gradient(135deg, #174b35, #2b7650);
+  border-radius: 13px;
+  box-shadow: 0 5px 13px rgba(23, 75, 53, 0.16);
+}
+
+.route-location-heading h2 {
+  margin: 0 0 6px;
+  color: #173e2d;
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -0.6px;
+}
+
+.route-location-heading p {
+  margin: 0;
+  color: #89958d;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.route-location-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  color: #8c6b2e;
+  background: #fbf4e5;
+  border: 1px solid #f0e3c5;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* =========================================
+   STATISTICS
+========================================= */
+
+.route-location-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.route-location-stat {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 19px 17px;
+  background: #ffffff;
+  border: 1px solid #e9eee9;
+  border-radius: 13px;
+  box-shadow: 0 3px 13px rgba(25, 55, 39, 0.035);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.route-location-stat:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 9px 22px rgba(25, 55, 39, 0.07);
+}
+
+.route-location-stat-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 45px;
+  height: 45px;
+  flex-shrink: 0;
+  border-radius: 12px;
+}
+
+.route-location-stat-icon.total {
+  color: #32744d;
+  background: #eaf4ed;
+}
+
+.route-location-stat-icon.active {
+  color: #3476a8;
+  background: #e9f3fc;
+}
+
+.route-location-stat-icon.completed {
+  color: #348253;
+  background: #e6f5eb;
+}
+
+.route-location-stat-icon.pickup {
+  color: #a57a2c;
+  background: #fff4df;
+}
+
+.route-location-stat span {
+  display: block;
+  margin-bottom: 5px;
+  color: #849188;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.route-location-stat h3 {
+  margin: 0 0 5px;
+  color: #193f2e;
+  font-size: 24px;
+  font-weight: 750;
+}
+
+.route-location-stat small {
+  color: #a0aaa3;
+  font-size: 10px;
+}
+
+/* =========================================
+   MULTI-VENDOR NOTICE
+========================================= */
+
+.route-location-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-bottom: 24px;
+  padding: 16px 18px;
+  background: #fff9ec;
+  border: 1px solid #f3e7c9;
+  border-left: 4px solid #c59a45;
+  border-radius: 11px;
+}
+
+.route-location-notice-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 35px;
+  height: 35px;
+  flex-shrink: 0;
+  color: #a67a2e;
+  background: #f8edcf;
+  border-radius: 9px;
+}
+
+.route-location-notice strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #765820;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.route-location-notice p {
+  margin: 0;
+  color: #927b51;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+/* =========================================
+   MAP PANEL
+========================================= */
+
+.route-location-map-panel {
+  margin-bottom: 25px;
+  padding: 20px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #e8eee9;
+  border-radius: 15px;
+  box-shadow: 0 4px 15px rgba(25, 55, 39, 0.035);
+}
+
+.route-location-map-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 17px;
+}
+
+.route-location-map-eyebrow {
+  display: block;
+  margin-bottom: 7px;
+  color: #b18c4b;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 1px;
+}
+
+.route-location-map-top h3 {
+  margin: 0 0 5px;
+  color: #244532;
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.route-location-map-top p {
+  margin: 0;
+  color: #929e95;
+  font-size: 11px;
+}
+
+.route-location-map-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 45px;
+  height: 45px;
+  flex-shrink: 0;
+  color: #34764e;
+  background: #eaf4ed;
+  border-radius: 12px;
+}
+
+.route-location-map-placeholder {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 215px;
+  padding: 25px 15px;
+  overflow: hidden;
+  background-color: #edf4ed;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.35) 1px, transparent 1px);
+  background-size: 35px 35px;
+  border: 1px solid #dce9de;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.route-location-map-placeholder::before,
+.route-location-map-placeholder::after {
+  position: absolute;
+  width: 150%;
+  height: 1px;
+  content: '';
+  background: rgba(85, 137, 99, 0.12);
+  transform: rotate(-18deg);
+}
+
+.route-location-map-placeholder::after {
+  transform: rotate(24deg);
+}
+
+.route-location-map-placeholder-icon {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 62px;
+  margin-bottom: 13px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #1d6844, #3c9660);
+  border: 5px solid rgba(255, 255, 255, 0.75);
+  border-radius: 50%;
+  box-shadow: 0 7px 18px rgba(29, 104, 68, 0.2);
+}
+
+.route-location-map-placeholder h4 {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 7px;
+  color: #28513a;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.route-location-map-placeholder p {
+  position: relative;
+  z-index: 1;
+  max-width: 350px;
+  margin: 0 0 13px;
+  color: #718477;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.route-location-map-placeholder > span {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  color: #8a6c37;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid #eadbbd;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.route-location-map-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding-top: 17px;
+}
+
+.route-location-map-footer > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #77867b;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.route-location-map-dot {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.route-location-map-dot.pickup-dot {
+  background: #d29a38;
+}
+
+.route-location-map-dot.destination-dot {
+  background: #2c8b55;
+}
+
+.route-location-map-dot.route-dot {
+  background: #4389ba;
+}
+
+/* =========================================
+   SEARCH AND FILTER
+========================================= */
+
+.route-location-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 25px;
+}
+
+.route-location-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 180px;
+}
+
+.route-location-search > svg {
+  position: absolute;
+  left: 14px;
+  color: #9ba69e;
+  pointer-events: none;
+}
+
+.route-location-search input {
+  width: 100%;
+  height: 44px;
+  padding: 0 15px 0 42px;
+  color: #34483b;
+  background: #ffffff;
+  border: 1px solid #e6ece7;
+  border-radius: 10px;
+  outline: none;
+  font-family: inherit;
+  font-size: 11px;
+  transition: all 0.25s ease;
+}
+
+.route-location-search input::placeholder {
+  color: #a1aaa4;
+}
+
+.route-location-search input:focus {
+  border-color: #b99a59;
+  box-shadow: 0 0 0 3px rgba(185, 154, 89, 0.11);
+}
+
+.route-location-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 165px;
+  height: 44px;
+  padding: 0 11px;
+  color: #849087;
+  background: #ffffff;
+  border: 1px solid #e6ece7;
+  border-radius: 10px;
+}
+
+.route-location-filter select {
+  width: 100%;
+  color: #45564b;
+  background: transparent;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.route-location-filter select option {
+  color: #34483b;
+  background: #ffffff;
+}
+
+/* =========================================
+   ROUTE LIST HEADER
+========================================= */
+
+.route-location-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 17px;
+}
+
+.route-location-list-header h3 {
+  margin: 0 0 5px;
+  color: #214332;
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.route-location-list-header p {
+  margin: 0;
+  color: #939e96;
+  font-size: 11px;
+}
+
+.route-location-list-header > span {
+  padding: 7px 11px;
+  color: #39704d;
+  background: #eaf4ed;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* =========================================
+   ROUTE GRID AND CARD
+========================================= */
+
+.route-location-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.route-location-card {
+  min-width: 0;
+  padding: 19px;
+  background: #ffffff;
+  border: 1px solid #e8eee9;
+  border-radius: 15px;
+  box-shadow: 0 4px 15px rgba(25, 55, 39, 0.035);
+  transition: all 0.25s ease;
+}
+
+.route-location-card:hover {
+  transform: translateY(-3px);
+  border-color: #d3e2d6;
+  box-shadow: 0 12px 26px rgba(25, 55, 39, 0.075);
+}
+
+.route-location-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #edf1ed;
+}
+
+.route-location-card-top > div > span {
+  display: block;
+  margin-bottom: 5px;
+  color: #a1aaa4;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.5px;
+}
+
+.route-location-card-top h3 {
+  margin: 0;
+  color: #244532;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+/* =========================================
+   DELIVERY STATUS
+========================================= */
+
+.route-location-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 7px 9px;
+  border-radius: 30px;
+  font-size: 9px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.route-location-status.assigned {
+  color: #8b6b27;
+  background: #fff5df;
+}
+
+.route-location-status.accepted {
+  color: #456eaa;
+  background: #edf3ff;
+}
+
+.route-location-status.picked-up {
+  color: #276da1;
+  background: #e8f3ff;
+}
+
+.route-location-status.in-transit {
+  color: #176b9b;
+  background: #e1f4ff;
+}
+
+.route-location-status.arrived {
+  color: #926a1f;
+  background: #fff4dc;
+}
+
+.route-location-status.delivered {
+  color: #267348;
+  background: #e5f5e9;
+}
+
+.route-location-status.failed {
+  color: #b13f3f;
+  background: #ffeded;
+}
+
+/* =========================================
+   CUSTOMER INFORMATION
+========================================= */
+
+.route-location-customer {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 15px 0;
+  border-bottom: 1px solid #edf1ed;
+}
+
+.route-location-customer-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 41px;
+  height: 41px;
+  flex-shrink: 0;
+  color: #34764e;
+  background: #eaf4ed;
+  border-radius: 11px;
+}
+
+.route-location-customer > div:nth-child(2) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.route-location-customer > div:nth-child(2) span {
+  color: #9aa59d;
+  font-size: 9px;
+}
+
+.route-location-customer > div:nth-child(2) strong {
+  overflow: hidden;
+  color: #31513d;
+  font-size: 12px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.route-location-customer > div:nth-child(2) small {
+  color: #89968d;
+  font-size: 10px;
+}
+
+.route-location-call {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  color: #28764b;
+  background: #e9f5ed;
+  border-radius: 9px;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.route-location-call:hover {
+  color: #ffffff;
+  background: #28764b;
+}
+
+/* =========================================
+   ROUTE STOPS
+========================================= */
+
+.route-location-stops {
+  padding: 15px 0;
+}
+
+.route-location-stops-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.route-location-stops-heading svg {
+  color: #9b895f;
+}
+
+.route-location-stops-heading strong {
+  color: #3c5845;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.route-location-stops-heading span {
+  margin-left: auto;
+  padding: 5px 8px;
+  color: #6c806f;
+  background: #f0f5f0;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.route-location-stop {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 0 0 18px;
+}
+
+.route-location-stop:not(.destination)::after {
+  position: absolute;
+  top: 34px;
+  bottom: 0;
+  left: 16px;
+  width: 2px;
+  content: '';
+  background: repeating-linear-gradient(
+    to bottom,
+    #d7e2d9 0,
+    #d7e2d9 4px,
+    transparent 4px,
+    transparent 8px
+  );
+}
+
+.route-location-stop-marker {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 33px;
+  height: 33px;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+
+.route-location-stop-marker.pickup {
+  color: #a5792e;
+  background: #fff3dd;
+}
+
+.route-location-stop-marker.destination {
+  color: #28764b;
+  background: #e6f4e9;
+}
+
+.route-location-stop-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.route-location-stop-content > span {
+  display: block;
+  margin: 2px 0 5px;
+  color: #a28a5d;
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: 0.5px;
+}
+
+.route-location-stop-content strong {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-bottom: 5px;
+  color: #355541;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.route-location-stop-content p {
+  margin: 0 0 5px;
+  color: #7e8d82;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.route-location-stop-content small {
+  color: #a0aaa3;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.route-location-pickup-status {
+  flex-shrink: 0;
+  margin-top: 2px;
+  padding: 5px 7px;
+  border-radius: 20px;
+  font-size: 8px;
+  font-weight: 750;
+  text-align: center;
+}
+
+.route-location-pickup-status.picked-up {
+  color: #267348;
+  background: #e5f5e9;
+}
+
+.route-location-pickup-status.ready {
+  color: #8b6b27;
+  background: #fff5df;
+}
+
+.route-location-pickup-status.pending {
+  color: #b15c42;
+  background: #fff0e9;
+}
+
+/* =========================================
+   ROUTE META INFORMATION
+========================================= */
+
+.route-location-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  padding: 14px 0;
+  border-top: 1px solid #edf1ed;
+  border-bottom: 1px solid #edf1ed;
+}
+
+.route-location-meta > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.route-location-meta svg {
+  flex-shrink: 0;
+  color: #a38a54;
+}
+
+.route-location-meta span {
+  overflow: hidden;
+  color: #78877d;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* =========================================
+   ROUTE ACTIONS
+========================================= */
+
+.route-location-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-top: 14px;
+}
+
+.route-location-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 1;
+  min-height: 39px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 750;
+  transition: all 0.2s ease;
+}
+
+.route-location-view {
+  color: #52685a;
+  background: #eff4f0;
+}
+
+.route-location-view:hover {
+  color: #1e6741;
+  background: #e1eee5;
+}
+
+.route-location-navigate {
+  color: #ffffff;
+  background: #1d6844;
+}
+
+.route-location-navigate:hover {
+  background: #278153;
+  box-shadow: 0 4px 12px rgba(29, 104, 68, 0.18);
+}
+
+/* =========================================
+   EMPTY STATE
+========================================= */
+
+.route-location-empty {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 250px;
+  padding: 35px 20px;
+  background: #ffffff;
+  border: 1px dashed #d9e5db;
+  border-radius: 14px;
+  text-align: center;
+}
+
+.route-location-empty > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 59px;
+  height: 59px;
+  margin-bottom: 15px;
+  color: #42805a;
+  background: #eaf4ed;
+  border-radius: 17px;
+}
+
+.route-location-empty h3 {
+  margin: 0 0 7px;
+  color: #284b36;
+  font-size: 16px;
+}
+
+.route-location-empty p {
+  margin: 0;
+  color: #929e95;
+  font-size: 11px;
+}
+
+/* =========================================
+   ROUTE DETAILS MODAL
+========================================= */
+
+.route-location-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(12, 27, 19, 0.64);
+  backdrop-filter: blur(5px);
+  animation: routeModalFade 0.2s ease;
+}
+
+@keyframes routeModalFade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.route-location-modal {
+  width: 100%;
+  max-width: 650px;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 25px;
+  background: #ffffff;
+  border-radius: 17px;
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.2);
+  animation: routeModalSlide 0.25s ease;
+}
+
+@keyframes routeModalSlide {
+  from {
+    opacity: 0;
+    transform: translateY(15px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* =========================================
+   MODAL HEADER
+========================================= */
+
+.route-location-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  padding-bottom: 17px;
+  border-bottom: 1px solid #edf1ed;
+}
+
+.route-location-modal-header > div > span {
+  display: block;
+  margin-bottom: 6px;
+  color: #9aa59d;
+  font-size: 10px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.route-location-modal-header h3 {
+  margin: 0;
+  color: #1c422f;
+  font-size: 21px;
+  font-weight: 750;
+}
+
+.route-location-modal-header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 35px;
+  height: 35px;
+  flex-shrink: 0;
+  color: #6d7c71;
+  background: #f0f4f0;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.route-location-modal-header button:hover {
+  color: #ffffff;
+  background: #bd4949;
+}
+
+/* =========================================
+   MODAL STATUS
+========================================= */
+
+.route-location-modal-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 17px 0;
+  padding: 12px;
+  background: #f7faf7;
+  border-radius: 10px;
+}
+
+.route-location-modal-status > span:first-child {
+  color: #859188;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+/* =========================================
+   MODAL BODY
+========================================= */
+
+.route-location-modal-body {
+  display: grid;
+  gap: 15px;
+}
+
+.route-location-detail-group {
+  padding: 15px;
+  background: #fafbf9;
+  border: 1px solid #edf1ed;
+  border-radius: 11px;
+}
+
+.route-location-detail-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 13px;
+  padding-bottom: 10px;
+  color: #31543e;
+  border-bottom: 1px solid #e9eee9;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.route-location-detail-group h4 svg {
+  color: #a38449;
+}
+
+.route-location-detail-group > div:not(.route-location-modal-pickup) {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 7px 0;
+}
+
+.route-location-detail-group > div:not(.route-location-modal-pickup) span {
+  flex-shrink: 0;
+  color: #929d95;
+  font-size: 10px;
+}
+
+.route-location-detail-group > div:not(.route-location-modal-pickup) strong {
+  max-width: 65%;
+  color: #3e5345;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* =========================================
+   MODAL PICKUP INFORMATION
+========================================= */
+
+.route-location-modal-pickup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 13px;
+  background: #f1f6f1;
+  border: 1px solid #e1ebe2;
+  border-radius: 9px;
+}
+
+.route-location-modal-pickup > strong {
+  color: #31543e;
+  font-size: 11px;
+}
+
+.route-location-modal-pickup > span {
+  color: #78877d;
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.route-location-modal-pickup > button,
+.route-location-detail-group > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  align-self: flex-start;
+  min-height: 34px;
+  margin-top: 5px;
+  padding: 0 11px;
+  color: #28764b;
+  background: #e5f2e8;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+
+.route-location-modal-pickup > button:hover,
+.route-location-detail-group > button:hover {
+  color: #ffffff;
+  background: #28764b;
+}
+
+/* =========================================
+   MODAL FOOTER
+========================================= */
+
+.route-location-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 20px;
+  padding-top: 17px;
+  border-top: 1px solid #edf1ed;
+}
+
+.route-location-modal-footer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+
+.route-location-modal-directions {
+  color: #ffffff;
+  background: #1d6844;
+}
+
+.route-location-modal-directions:hover {
+  background: #278153;
+}
+
+.route-location-modal-close {
+  color: #5d6e62;
+  background: #eff3ef;
+}
+
+.route-location-modal-close:hover {
+  background: #e1eae2;
+}
+
+/* =========================================
+   DARK MODE
+========================================= */
+
+.delivery-dark .route-location-section {
+  color: #e1ebe4;
+}
+
+.delivery-dark .route-location-heading h2 {
+  color: #e5eee7;
+}
+
+.delivery-dark .route-location-heading p {
+  color: #91a196;
+}
+
+.delivery-dark .route-location-label {
+  color: #d7bb7d;
+  background: #3b3322;
+  border-color: #57492d;
+}
+
+.delivery-dark .route-location-stat,
+.delivery-dark .route-location-card,
+.delivery-dark .route-location-map-panel,
+.delivery-dark .route-location-empty {
+  background: #192b22;
+  border-color: #2e4436;
+  box-shadow: none;
+}
+
+.delivery-dark .route-location-stat h3,
+.delivery-dark .route-location-card-top h3,
+.delivery-dark .route-location-list-header h3,
+.delivery-dark .route-location-map-top h3 {
+  color: #e2ece5;
+}
+
+.delivery-dark .route-location-stat span,
+.delivery-dark .route-location-stat small,
+.delivery-dark .route-location-list-header p,
+.delivery-dark .route-location-map-top p {
+  color: #92a297;
+}
+
+.delivery-dark .route-location-notice {
+  background: #382f1d;
+  border-color: #59492a;
+  border-left-color: #c59a45;
+}
+
+.delivery-dark .route-location-notice-icon {
+  color: #e0c17d;
+  background: #504126;
+}
+
+.delivery-dark .route-location-notice strong {
+  color: #e3ca94;
+}
+
+.delivery-dark .route-location-notice p {
+  color: #c0ac7e;
+}
+
+.delivery-dark .route-location-map-icon {
+  color: #a8d2b5;
+  background: #254532;
+}
+
+.delivery-dark .route-location-map-placeholder {
+  background-color: #22372b;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  border-color: #344b3b;
+}
+
+.delivery-dark .route-location-map-placeholder h4 {
+  color: #dce9df;
+}
+
+.delivery-dark .route-location-map-placeholder p {
+  color: #a1b1a5;
+}
+
+.delivery-dark .route-location-map-placeholder > span {
+  color: #d7bb7d;
+  background: #3b3322;
+  border-color: #59492a;
+}
+
+.delivery-dark .route-location-map-footer > div {
+  color: #a0b0a5;
+}
+
+.delivery-dark .route-location-search input,
+.delivery-dark .route-location-filter {
+  color: #e0ebe3;
+  background: #192b22;
+  border-color: #344b3b;
+}
+
+.delivery-dark .route-location-search input::placeholder {
+  color: #7f9285;
+}
+
+.delivery-dark .route-location-filter select {
+  color: #d6e2d9;
+}
+
+.delivery-dark .route-location-filter select option {
+  color: #e0ebe3;
+  background: #192b22;
+}
+
+.delivery-dark .route-location-list-header > span {
+  color: #b6dfc1;
+  background: #254532;
+}
+
+.delivery-dark .route-location-card-top,
+.delivery-dark .route-location-customer,
+.delivery-dark .route-location-stops,
+.delivery-dark .route-location-meta {
+  border-color: #34483a;
+}
+
+.delivery-dark .route-location-card-top > div > span,
+.delivery-dark .route-location-customer > div:nth-child(2) span,
+.delivery-dark .route-location-customer > div:nth-child(2) small {
+  color: #92a297;
+}
+
+.delivery-dark .route-location-customer > div:nth-child(2) strong {
+  color: #dce9df;
+}
+
+.delivery-dark .route-location-customer-icon {
+  color: #a8d2b5;
+  background: #254532;
+}
+
+.delivery-dark .route-location-call {
+  color: #a8d2b5;
+  background: #254532;
+}
+
+.delivery-dark .route-location-call:hover {
+  color: #ffffff;
+  background: #28764b;
+}
+
+.delivery-dark .route-location-stops-heading strong,
+.delivery-dark .route-location-stop-content strong {
+  color: #d4e4d8;
+}
+
+.delivery-dark .route-location-stops-heading span {
+  color: #b7c9bc;
+  background: #2a4032;
+}
+
+.delivery-dark .route-location-stop:not(.destination)::after {
+  background: repeating-linear-gradient(
+    to bottom,
+    #4b6352 0,
+    #4b6352 4px,
+    transparent 4px,
+    transparent 8px
+  );
+}
+
+.delivery-dark .route-location-stop-content > span {
+  color: #c6ab70;
+}
+
+.delivery-dark .route-location-stop-content p,
+.delivery-dark .route-location-stop-content small,
+.delivery-dark .route-location-meta span {
+  color: #a0b0a5;
+}
+
+.delivery-dark .route-location-stop-marker.pickup {
+  color: #e0c17d;
+  background: #504126;
+}
+
+.delivery-dark .route-location-stop-marker.destination {
+  color: #a8d2b5;
+  background: #254532;
+}
+
+.delivery-dark .route-location-pickup-status.picked-up {
+  color: #b6dfc1;
+  background: #254532;
+}
+
+.delivery-dark .route-location-pickup-status.ready {
+  color: #e3ca94;
+  background: #504126;
+}
+
+.delivery-dark .route-location-pickup-status.pending {
+  color: #e4b49f;
+  background: #4a3028;
+}
+
+.delivery-dark .route-location-view {
+  color: #c6d7cb;
+  background: #2b4133;
+}
+
+.delivery-dark .route-location-view:hover {
+  background: #385844;
+}
+
+.delivery-dark .route-location-empty h3 {
+  color: #e0ebe3;
+}
+
+.delivery-dark .route-location-empty p {
+  color: #91a196;
+}
+
+/* =========================================
+   MODAL DARK MODE
+========================================= */
+
+.delivery-dark .route-location-modal {
+  color: #e2ece5;
+  background: #192b22;
+}
+
+.delivery-dark .route-location-modal-header {
+  border-color: #344b3b;
+}
+
+.delivery-dark .route-location-modal-header h3 {
+  color: #e3ede6;
+}
+
+.delivery-dark .route-location-modal-header > div > span {
+  color: #92a297;
+}
+
+.delivery-dark .route-location-modal-header button {
+  color: #c6d6cb;
+  background: #2a4032;
+}
+
+.delivery-dark .route-location-modal-header button:hover {
+  color: #ffffff;
+  background: #bd4949;
+}
+
+.delivery-dark .route-location-modal-status,
+.delivery-dark .route-location-detail-group {
+  background: #22372b;
+  border-color: #344b3b;
+}
+
+.delivery-dark .route-location-modal-status > span:first-child {
+  color: #a0afa4;
+}
+
+.delivery-dark .route-location-detail-group h4 {
+  color: #c9e0d0;
+  border-color: #344b3b;
+}
+
+.delivery-dark .route-location-detail-group > div:not(.route-location-modal-pickup) span {
+  color: #93a398;
+}
+
+.delivery-dark .route-location-detail-group > div:not(.route-location-modal-pickup) strong {
+  color: #d9e6dd;
+}
+
+.delivery-dark .route-location-modal-pickup {
+  background: #192e22;
+  border-color: #3a5040;
+}
+
+.delivery-dark .route-location-modal-pickup > strong {
+  color: #d9e6dd;
+}
+
+.delivery-dark .route-location-modal-pickup > span {
+  color: #a3b4a8;
+}
+
+.delivery-dark .route-location-modal-pickup > button,
+.delivery-dark .route-location-detail-group > button {
+  color: #b6dfc1;
+  background: #254532;
+}
+
+.delivery-dark .route-location-modal-pickup > button:hover,
+.delivery-dark .route-location-detail-group > button:hover {
+  color: #ffffff;
+  background: #28764b;
+}
+
+.delivery-dark .route-location-modal-footer {
+  border-color: #344b3b;
+}
+
+.delivery-dark .route-location-modal-close {
+  color: #d1dfd5;
+  background: #2a4032;
+}
+
+.delivery-dark .route-location-modal-close:hover {
+  background: #385844;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1200px) {
+  .route-location-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .route-location-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .route-location-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .route-location-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .route-location-search,
+  .route-location-filter {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .route-location-card {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .route-location-heading {
+    align-items: flex-start;
+  }
+
+  .route-location-heading h2 {
+    font-size: 21px;
+  }
+
+  .route-location-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .route-location-stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .route-location-stat {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .route-location-stat h3 {
+    font-size: 21px;
+  }
+
+  .route-location-map-panel {
+    padding: 15px;
+  }
+
+  .route-location-map-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .route-location-list-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .route-location-card-top {
+    flex-wrap: wrap;
+  }
+
+  .route-location-pickup-status {
+    font-size: 7px;
+  }
+
+  .route-location-actions {
+    flex-direction: column;
+  }
+
+  .route-location-actions button {
+    width: 100%;
+  }
+
+  .route-location-modal {
+    padding: 17px;
+  }
+
+  .route-location-detail-group > div:not(.route-location-modal-pickup) {
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .route-location-detail-group > div:not(.route-location-modal-pickup) strong {
+    max-width: 100%;
+    text-align: left;
+  }
+
+  .route-location-modal-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .route-location-modal-footer button {
+    width: 100%;
+  }
+}

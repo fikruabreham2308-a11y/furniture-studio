@@ -1,0 +1,891 @@
+
+/* =========================================
+   DELIVERY PROFILE
+========================================= */
+
+.delivery-profile-section {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-bottom: 30px;
+  color: #26342d;
+  animation: deliveryProfileFade 0.4s ease;
+}
+
+@keyframes deliveryProfileFade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================================
+   PAGE HEADER
+========================================= */
+
+.delivery-profile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.delivery-profile-heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.delivery-profile-heading-icon {
+  width: 50px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eaf2ec;
+  color: #174d35;
+  border-radius: 14px;
+}
+
+.delivery-profile-heading h2 {
+  margin: 0 0 5px;
+  font-size: 24px;
+  font-weight: 750;
+  color: #183d2c;
+  letter-spacing: -0.5px;
+}
+
+.delivery-profile-heading p {
+  margin: 0;
+  color: #89938d;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.delivery-profile-edit-btn {
+  height: 43px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px solid #174d35;
+  border-radius: 10px;
+  background: #174d35;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.delivery-profile-edit-btn:hover {
+  background: #0e3926;
+  border-color: #0e3926;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 14px rgba(23, 77, 53, 0.15);
+}
+
+/* =========================================
+   SUCCESS MESSAGE
+========================================= */
+
+.delivery-profile-success {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 17px;
+  border: 1px solid #bce6cc;
+  border-radius: 10px;
+  background: #effaf3;
+  color: #207744;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* =========================================
+   PROFILE HERO
+========================================= */
+
+.delivery-profile-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 180px;
+  padding: 27px 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 25px;
+  flex-wrap: wrap;
+  border-radius: 17px;
+  background: linear-gradient(120deg, #123d2a 0%, #1d5a3d 65%, #28704d 100%);
+  box-shadow: 0 8px 24px rgba(20, 65, 44, 0.12);
+}
+
+.delivery-profile-hero::before {
+  content: '';
+  position: absolute;
+  width: 270px;
+  height: 270px;
+  top: -145px;
+  right: 12%;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 50%;
+}
+
+.delivery-profile-hero::after {
+  content: '';
+  position: absolute;
+  width: 190px;
+  height: 190px;
+  right: -65px;
+  bottom: -120px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+}
+
+.delivery-profile-avatar-area {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.delivery-profile-avatar {
+  position: relative;
+  width: 86px;
+  height: 86px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #e5c77b, #c59a42);
+  color: #183d2c;
+  font-size: 27px;
+  font-weight: 800;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
+}
+
+.delivery-profile-avatar-status {
+  position: absolute;
+  right: 2px;
+  bottom: 3px;
+  width: 17px;
+  height: 17px;
+  border: 3px solid #1d5a3d;
+  border-radius: 50%;
+  background: #49d68a;
+}
+
+.delivery-profile-identity h3 {
+  margin: 0 0 7px;
+  color: #fff;
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -0.3px;
+}
+
+.delivery-profile-identity > p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 12px;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 13px;
+}
+
+.delivery-profile-identity-tags {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.delivery-profile-identity-tags > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.delivery-profile-identity-tags .delivery-profile-active-tag {
+  border-color: rgba(113, 235, 163, 0.25);
+  background: rgba(113, 235, 163, 0.12);
+  color: #a6f1c2;
+}
+
+.delivery-profile-active-tag > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5ce69a;
+}
+
+.delivery-profile-hero-details {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 35px;
+  padding-right: 15px;
+}
+
+.delivery-profile-hero-details > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.delivery-profile-hero-details span {
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.delivery-profile-hero-details strong {
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* =========================================
+   PROFILE CARDS
+========================================= */
+
+.delivery-profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.delivery-profile-card {
+  padding: 24px;
+  border: 1px solid #e9eee9;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 3px 14px rgba(25, 50, 35, 0.035);
+  transition: box-shadow 0.25s ease;
+}
+
+.delivery-profile-card:hover {
+  box-shadow: 0 6px 20px rgba(25, 50, 35, 0.055);
+}
+
+.delivery-profile-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 25px;
+  padding-bottom: 19px;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.delivery-profile-card-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.delivery-profile-card-icon {
+  width: 39px;
+  height: 39px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 11px;
+  background: #edf5ef;
+  color: #20583c;
+}
+
+.delivery-profile-card-title h3 {
+  margin: 0 0 5px;
+  color: #263d30;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.delivery-profile-card-title p {
+  margin: 0;
+  color: #929b95;
+  font-size: 12px;
+}
+
+.delivery-profile-section-label {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #f7f5ed;
+  color: #a18135;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.8px;
+}
+
+/* =========================================
+   FORM FIELDS
+========================================= */
+
+.delivery-profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 21px 25px;
+}
+
+.delivery-profile-field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.delivery-profile-field label {
+  color: #536259;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.delivery-profile-input-wrap {
+  min-height: 45px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 13px;
+  border: 1px solid #e5eae5;
+  border-radius: 9px;
+  background: #fafcfb;
+  color: #8a968e;
+  transition: all 0.2s ease;
+}
+
+.delivery-profile-input-wrap:focus-within {
+  border-color: #397a56;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(57, 122, 86, 0.09);
+}
+
+.delivery-profile-input-wrap svg {
+  flex-shrink: 0;
+}
+
+.delivery-profile-input-wrap input,
+.delivery-profile-input-wrap select {
+  width: 100%;
+  min-width: 0;
+  height: 43px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #34453a;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.delivery-profile-input-wrap select {
+  cursor: pointer;
+}
+
+.delivery-profile-input-wrap input:disabled,
+.delivery-profile-input-wrap select:disabled {
+  opacity: 1;
+  color: #65736a;
+  cursor: default;
+  -webkit-text-fill-color: #65736a;
+}
+
+.delivery-profile-field small {
+  color: #9ba49e;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   INFORMATION NOTE
+========================================= */
+
+.delivery-profile-info-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 20px;
+  padding: 12px 14px;
+  border: 1px solid #f0e4c5;
+  border-radius: 8px;
+  background: #fffaf0;
+  color: #987b3e;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.delivery-profile-info-note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* =========================================
+   ACCOUNT INFORMATION
+========================================= */
+
+.delivery-profile-account-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.delivery-profile-account-item {
+  min-height: 75px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 15px;
+  border: 1px solid #edf0ed;
+  border-radius: 10px;
+  background: #fbfcfb;
+}
+
+.delivery-profile-account-icon {
+  width: 37px;
+  height: 37px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: #edf4ef;
+  color: #245c3e;
+}
+
+.delivery-profile-account-item > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.delivery-profile-account-item span {
+  color: #929b95;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.delivery-profile-account-item strong {
+  color: #33483a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.delivery-profile-account-item strong.delivery-profile-account-active {
+  color: #249454;
+}
+
+.delivery-profile-security-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 15px;
+  border-radius: 10px;
+  background: #f1f6f2;
+  color: #285d3e;
+}
+
+.delivery-profile-security-note > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.delivery-profile-security-note strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.delivery-profile-security-note p {
+  margin: 0;
+  color: #75877a;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   FORM ACTIONS
+========================================= */
+
+.delivery-profile-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.delivery-profile-cancel-btn,
+.delivery-profile-save-btn {
+  min-width: 125px;
+  height: 43px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 17px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.delivery-profile-cancel-btn {
+  border: 1px solid #e1e7e1;
+  background: #fff;
+  color: #657168;
+}
+
+.delivery-profile-cancel-btn:hover {
+  border-color: #cbd4cb;
+  background: #f7f9f7;
+}
+
+.delivery-profile-save-btn {
+  border: 1px solid #174d35;
+  background: #174d35;
+  color: #fff;
+}
+
+.delivery-profile-save-btn:hover {
+  border-color: #0e3926;
+  background: #0e3926;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(23, 77, 53, 0.15);
+}
+
+/* =========================================
+   FOOTER NOTE
+========================================= */
+
+.delivery-profile-footer-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 15px;
+  border: 1px solid #e8eee8;
+  border-radius: 9px;
+  background: #f8faf8;
+  color: #87928a;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.delivery-profile-footer-note svg {
+  flex-shrink: 0;
+  color: #397653;
+}
+
+/* =========================================
+   DARK MODE
+========================================= */
+
+.delivery-dark .delivery-profile-section {
+  color: #e5eee7;
+}
+
+.delivery-dark .delivery-profile-heading-icon {
+  background: #203b2c;
+  color: #9bd2ad;
+}
+
+.delivery-dark .delivery-profile-heading h2 {
+  color: #edf5ef;
+}
+
+.delivery-dark .delivery-profile-heading p {
+  color: #9aa99e;
+}
+
+.delivery-dark .delivery-profile-edit-btn {
+  border-color: #c7a34f;
+  background: #c7a34f;
+  color: #172d20;
+}
+
+.delivery-dark .delivery-profile-edit-btn:hover {
+  border-color: #d8b765;
+  background: #d8b765;
+}
+
+.delivery-dark .delivery-profile-card {
+  border-color: #2d4034;
+  background: #1c2b22;
+  box-shadow: none;
+}
+
+.delivery-dark .delivery-profile-card-header {
+  border-bottom-color: #304438;
+}
+
+.delivery-dark .delivery-profile-card-icon {
+  background: #294332;
+  color: #a8d7b5;
+}
+
+.delivery-dark .delivery-profile-card-title h3 {
+  color: #e6efe8;
+}
+
+.delivery-dark .delivery-profile-card-title p {
+  color: #96a69a;
+}
+
+.delivery-dark .delivery-profile-section-label {
+  background: #3b3525;
+  color: #d6b96c;
+}
+
+.delivery-dark .delivery-profile-field label {
+  color: #b9c9bd;
+}
+
+.delivery-dark .delivery-profile-input-wrap {
+  border-color: #34483a;
+  background: #17251c;
+  color: #9cac9f;
+}
+
+.delivery-dark .delivery-profile-input-wrap:focus-within {
+  border-color: #6b9f78;
+  background: #192a20;
+}
+
+.delivery-dark .delivery-profile-input-wrap input,
+.delivery-dark .delivery-profile-input-wrap select {
+  color: #e0ebe2;
+}
+
+.delivery-dark .delivery-profile-input-wrap input:disabled,
+.delivery-dark .delivery-profile-input-wrap select:disabled {
+  color: #aab9ad;
+  -webkit-text-fill-color: #aab9ad;
+}
+
+.delivery-dark .delivery-profile-input-wrap select option {
+  background: #1c2b22;
+  color: #e0ebe2;
+}
+
+.delivery-dark .delivery-profile-field small {
+  color: #899a8e;
+}
+
+.delivery-dark .delivery-profile-account-item {
+  border-color: #34483a;
+  background: #17251c;
+}
+
+.delivery-dark .delivery-profile-account-icon {
+  background: #294332;
+  color: #a8d7b5;
+}
+
+.delivery-dark .delivery-profile-account-item span {
+  color: #9aab9f;
+}
+
+.delivery-dark .delivery-profile-account-item strong {
+  color: #e0ebe2;
+}
+
+.delivery-dark .delivery-profile-account-item strong.delivery-profile-account-active {
+  color: #72d69a;
+}
+
+.delivery-dark .delivery-profile-security-note {
+  background: #20392a;
+  color: #a9d8b5;
+}
+
+.delivery-dark .delivery-profile-security-note p {
+  color: #a0b5a5;
+}
+
+.delivery-dark .delivery-profile-info-note {
+  border-color: #574a2e;
+  background: #352e20;
+  color: #e0c77e;
+}
+
+.delivery-dark .delivery-profile-cancel-btn {
+  border-color: #405246;
+  background: #24352a;
+  color: #c5d2c8;
+}
+
+.delivery-dark .delivery-profile-cancel-btn:hover {
+  background: #2c4032;
+}
+
+.delivery-dark .delivery-profile-save-btn {
+  border-color: #c7a34f;
+  background: #c7a34f;
+  color: #172d20;
+}
+
+.delivery-dark .delivery-profile-save-btn:hover {
+  background: #d8b765;
+}
+
+.delivery-dark .delivery-profile-footer-note {
+  border-color: #34483a;
+  background: #1c2b22;
+  color: #a0afa4;
+}
+
+.delivery-dark .delivery-profile-footer-note svg {
+  color: #a5d5b2;
+}
+
+.delivery-dark .delivery-profile-success {
+  border-color: #315d40;
+  background: #203b2a;
+  color: #91dba8;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 900px) {
+  .delivery-profile-hero {
+    align-items: flex-start;
+  }
+
+  .delivery-profile-hero-details {
+    width: 100%;
+    padding: 18px 0 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+  }
+}
+
+@media (max-width: 650px) {
+  .delivery-profile-section {
+    gap: 17px;
+  }
+
+  .delivery-profile-header {
+    align-items: flex-start;
+  }
+
+  .delivery-profile-heading {
+    gap: 11px;
+  }
+
+  .delivery-profile-heading-icon {
+    width: 43px;
+    height: 43px;
+  }
+
+  .delivery-profile-heading h2 {
+    font-size: 20px;
+  }
+
+  .delivery-profile-heading p {
+    font-size: 11px;
+  }
+
+  .delivery-profile-edit-btn {
+    width: 100%;
+  }
+
+  .delivery-profile-hero {
+    padding: 22px 18px;
+  }
+
+  .delivery-profile-avatar-area {
+    gap: 13px;
+  }
+
+  .delivery-profile-avatar {
+    width: 69px;
+    height: 69px;
+    font-size: 22px;
+  }
+
+  .delivery-profile-identity h3 {
+    font-size: 17px;
+  }
+
+  .delivery-profile-hero-details {
+    gap: 20px;
+  }
+
+  .delivery-profile-hero-details strong {
+    font-size: 11px;
+  }
+
+  .delivery-profile-card {
+    padding: 18px 15px;
+  }
+
+  .delivery-profile-card-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 19px;
+  }
+
+  .delivery-profile-fields {
+    grid-template-columns: 1fr;
+    gap: 17px;
+  }
+
+  .delivery-profile-account-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .delivery-profile-form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .delivery-profile-cancel-btn,
+  .delivery-profile-save-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .delivery-profile-identity-tags {
+    gap: 6px;
+  }
+
+  .delivery-profile-identity-tags > span {
+    padding: 5px 7px;
+    font-size: 9px;
+  }
+
+  .delivery-profile-hero-details {
+    flex-direction: column;
+    gap: 13px;
+  }
+
+  .delivery-profile-footer-note {
+    align-items: flex-start;
+  }
+}

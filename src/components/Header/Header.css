@@ -1,0 +1,315 @@
+
+/* =========================================
+   FURNITURE STUDIO - PREMIUM HEADER
+========================================= */
+
+/* HEADER MAIN CONTAINER */
+
+.site-header {
+  width: 100%;
+  background: #ffffff;
+  border-bottom: 1px solid #e8e3da;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
+}
+
+.header-container {
+  width: 100%;
+  min-height: 85px;
+  padding: 12px 4%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 30px;
+}
+
+/* =========================================
+   BRAND LOGO - HOVER EFFECT
+========================================= */
+
+.brand-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #263a34;
+  text-decoration: none;
+  font-size: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+
+  transition:
+    color 0.3s ease,
+    transform 0.3s ease,
+    filter 0.3s ease;
+}
+
+.brand-logo:hover {
+  color: #c49a5a;
+  transform: translateY(-3px);
+  filter: drop-shadow(0 4px 8px rgba(196, 154, 90, 0.2));
+}
+
+.brand-icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #d7b16e, #a77c3e);
+  color: #172b2a;
+  border-radius: 10px;
+  font-size: 22px;
+
+  box-shadow: 0 4px 12px rgba(196, 154, 90, 0.2);
+
+  transition:
+    transform 0.35s ease,
+    box-shadow 0.35s ease,
+    border-radius 0.35s ease;
+}
+
+.brand-logo:hover .brand-icon {
+  transform: rotate(-8deg) scale(1.08);
+  border-radius: 13px;
+  box-shadow: 0 7px 20px rgba(196, 154, 90, 0.4);
+}
+
+.brand-highlight {
+  color: #b78c4e;
+  transition: color 0.3s ease;
+}
+
+.brand-logo:hover .brand-highlight {
+  color: #c49a5a;
+}
+
+/* =========================================
+   SEARCH BAR
+========================================= */
+
+.header-search {
+  flex: 1;
+  width: 100%;
+  max-width: 950px;
+  min-width: 250px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+
+  border: 1px solid #e5d5b9;
+  border-radius: 12px;
+
+  background: #ffffff;
+
+  box-shadow:
+    0 3px 10px rgba(23, 43, 42, 0.05),
+    0 1px 3px rgba(0, 0, 0, 0.03);
+
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.3s ease,
+    transform 0.3s ease;
+}
+
+/* Search focus glow */
+
+.header-search:focus-within {
+  border-color: #c49a5a;
+
+  box-shadow:
+    0 0 0 3px rgba(196, 154, 90, 0.13),
+    0 6px 18px rgba(23, 43, 42, 0.09);
+
+  transform: translateY(-1px);
+}
+
+.header-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 18px;
+  border: none;
+  outline: none;
+
+  color: #263a34;
+  background: transparent;
+
+  font-size: 14px;
+}
+
+.header-search input::placeholder {
+  color: #929a95;
+  transition: opacity 0.25s ease;
+}
+
+.header-search input:focus::placeholder {
+  opacity: 0.65;
+}
+
+/* GOLD SEARCH BUTTON + BLUE ICON */
+
+.header-search button {
+  height: 100%;
+  width: 60px;
+  flex-shrink: 0;
+
+  border: none;
+
+  background: linear-gradient(
+    135deg,
+    #d7b16e,
+    #bd914f
+  );
+
+  color: #0756a4;
+  cursor: pointer;
+
+  transition:
+    background 0.3s ease,
+    color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+/* Search icon color */
+
+.header-search button svg {
+  color: #0756a4;
+  stroke: #0756a4;
+  transition: transform 0.3s ease;
+}
+
+.header-search button:hover {
+  background: linear-gradient(
+    135deg,
+    #e9c98e,
+    #c49a5a
+  );
+
+  box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.2);
+}
+
+.header-search button:hover svg {
+  transform: scale(1.12);
+}
+
+.header-search button:active {
+  background: #b78c4e;
+}
+
+/* =========================================
+   HEADER ACTIONS
+========================================= */
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 30px;
+  flex-shrink: 0;
+}
+
+.header-icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  color: #263a34;
+  text-decoration: none;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+
+  transition:
+    color 0.25s ease,
+    transform 0.25s ease;
+}
+
+.header-icon-button:hover {
+  color: #b78c4e;
+  transform: translateY(-2px);
+}
+
+/* =========================================
+   SHOPPING CART COUNT BADGE
+========================================= */
+
+.cart-button {
+  position: relative;
+}
+
+.cart-count {
+  position: absolute;
+  top: -7px;
+  right: -8px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: #c49a5a;
+  color: #172b2a;
+
+  font-size: 11px;
+  font-weight: 800;
+
+  border-radius: 50px;
+  border: 2px solid #ffffff;
+}
+
+/* =========================================
+   TABLET RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1000px) {
+  .header-container {
+    gap: 18px;
+  }
+
+  .header-search {
+    max-width: none;
+  }
+
+  .header-actions {
+    gap: 18px;
+  }
+}
+
+/* =========================================
+   MOBILE RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 850px) {
+  .header-container {
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+
+  .header-search {
+    order: 3;
+    max-width: none;
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .header-container {
+    padding: 16px 4%;
+  }
+
+  .brand-logo {
+    font-size: 15px;
+  }
+
+  .header-actions {
+    gap: 12px;
+  }
+
+  .account-button span {
+    display: none;
+  }
+}

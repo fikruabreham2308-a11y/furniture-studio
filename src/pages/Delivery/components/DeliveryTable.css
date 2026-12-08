@@ -1,0 +1,551 @@
+
+/* =========================================
+   DELIVERY TABLE SECTION
+========================================= */
+
+.delivery-table-section {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #e9eee9;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(20, 45, 30, 0.04);
+}
+
+/* =========================================
+   TABLE HEADING
+========================================= */
+
+.delivery-table-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.delivery-table-heading h3 {
+  margin: 0;
+  color: #173d2b;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.3px;
+}
+
+.delivery-table-heading p {
+  margin: 6px 0 0;
+  color: #89938c;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.delivery-table-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 85px;
+  padding: 7px 12px;
+  color: #26734a;
+  background: #edf7f0;
+  border: 1px solid #dceee1;
+  border-radius: 30px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* =========================================
+   TABLE WRAPPER
+========================================= */
+
+.delivery-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd8ce transparent;
+}
+
+.delivery-table-wrapper::-webkit-scrollbar {
+  height: 6px;
+}
+
+.delivery-table-wrapper::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.delivery-table-wrapper::-webkit-scrollbar-thumb {
+  background: #cbd8ce;
+  border-radius: 20px;
+}
+
+/* =========================================
+   TABLE
+========================================= */
+
+.delivery-table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.delivery-table thead {
+  background: #f8faf8;
+}
+
+.delivery-table th {
+  padding: 15px 18px;
+  color: #89938c;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.delivery-table td {
+  padding: 17px 18px;
+  color: #526057;
+  font-size: 12px;
+  border-bottom: 1px solid #f0f3f0;
+  vertical-align: middle;
+}
+
+.delivery-table tbody tr {
+  transition: background 0.2s ease;
+}
+
+.delivery-table tbody tr:hover {
+  background: #fbfdfb;
+}
+
+.delivery-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* =========================================
+   ORDER DETAILS
+========================================= */
+
+.delivery-order-cell {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 145px;
+}
+
+.delivery-order-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  color: #26734a;
+  background: #edf7f0;
+  border-radius: 11px;
+}
+
+.delivery-order-cell strong {
+  display: block;
+  color: #244332;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.delivery-order-cell span {
+  display: block;
+  margin-top: 4px;
+  color: #9aa39c;
+  font-size: 10px;
+}
+
+/* =========================================
+   CUSTOMER INFORMATION
+========================================= */
+
+.delivery-customer-cell {
+  min-width: 120px;
+}
+
+.delivery-customer-cell strong {
+  display: block;
+  color: #34483a;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.delivery-customer-cell span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  color: #929d95;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+/* =========================================
+   LOCATION
+========================================= */
+
+.delivery-location-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 180px;
+  color: #77847b;
+  line-height: 1.5;
+}
+
+.delivery-location-cell svg {
+  flex-shrink: 0;
+  color: #b58b35;
+}
+
+.delivery-location-cell span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.delivery-date-cell {
+  color: #7e8b82;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.delivery-amount-cell {
+  color: #214c34;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+/* =========================================
+   STATUS BADGES
+========================================= */
+
+.delivery-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 30px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.delivery-status-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+/* Delivered */
+
+.delivery-status-badge.delivered {
+  color: #18834c;
+  background: #eaf7ef;
+}
+
+/* In Transit / Picked Up */
+
+.delivery-status-badge.in-transit {
+  color: #3478c5;
+  background: #edf4fd;
+}
+
+/* Accepted / Ready / Arrived */
+
+.delivery-status-badge.accepted {
+  color: #a9781e;
+  background: #fcf5e5;
+}
+
+/* Assigned / Pending */
+
+.delivery-status-badge.pending {
+  color: #8b6b31;
+  background: #f8f1e4;
+}
+
+/* Failed */
+
+.delivery-status-badge.failed {
+  color: #d34b4b;
+  background: #fff0f0;
+}
+
+/* Cancelled */
+
+.delivery-status-badge.cancelled {
+  color: #777f79;
+  background: #eef0ee;
+}
+
+/* =========================================
+   ACTION BUTTONS
+========================================= */
+
+.delivery-action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.delivery-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: #77847b;
+  background: #f5f7f5;
+  border: 1px solid #e9eee9;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.delivery-action-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.delivery-action-btn.view:hover:not(:disabled) {
+  color: #2875bb;
+  background: #edf5fd;
+  border-color: #cfe2f6;
+}
+
+.delivery-action-btn.call:hover:not(:disabled) {
+  color: #18834c;
+  background: #eaf7ef;
+  border-color: #ccebd6;
+}
+
+.delivery-action-btn.update:hover:not(:disabled) {
+  color: #a9781e;
+  background: #fcf5e5;
+  border-color: #eadbb7;
+}
+
+.delivery-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   EMPTY STATE
+========================================= */
+
+.delivery-table-empty {
+  height: 190px;
+  text-align: center !important;
+}
+
+.delivery-table-empty > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #9aa69d;
+}
+
+.delivery-table-empty svg {
+  color: #b4c6b8;
+}
+
+.delivery-table-empty strong {
+  color: #526057;
+  font-size: 13px;
+}
+
+.delivery-table-empty span {
+  color: #9aa39c;
+  font-size: 11px;
+}
+
+/* =========================================
+   MOBILE NOTE
+========================================= */
+
+.delivery-table-mobile-note {
+  display: none;
+  padding: 10px 16px;
+  color: #929d95;
+  background: #fafcfa;
+  border-top: 1px solid #edf0ed;
+  font-size: 10px;
+  text-align: center;
+}
+
+/* =========================================
+   DARK MODE
+========================================= */
+
+.delivery-dark .delivery-table-section {
+  background: #192a21;
+  border-color: #2a3d31;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.delivery-dark .delivery-table-heading {
+  border-bottom-color: #2b3b31;
+}
+
+.delivery-dark .delivery-table-heading h3 {
+  color: #edf4ee;
+}
+
+.delivery-dark .delivery-table-heading p {
+  color: #91a096;
+}
+
+.delivery-dark .delivery-table-count {
+  color: #8bd3a5;
+  background: rgba(38, 153, 91, 0.14);
+  border-color: #345640;
+}
+
+.delivery-dark .delivery-table thead {
+  background: #203329;
+}
+
+.delivery-dark .delivery-table th {
+  color: #9aa99f;
+  border-bottom-color: #304237;
+}
+
+.delivery-dark .delivery-table td {
+  color: #b5c1b8;
+  border-bottom-color: #2b3b31;
+}
+
+.delivery-dark .delivery-table tbody tr:hover {
+  background: #203329;
+}
+
+.delivery-dark .delivery-order-icon {
+  color: #80d5a0;
+  background: rgba(38, 153, 91, 0.15);
+}
+
+.delivery-dark .delivery-order-cell strong,
+.delivery-dark .delivery-customer-cell strong {
+  color: #e1ebe3;
+}
+
+.delivery-dark .delivery-order-cell span,
+.delivery-dark .delivery-customer-cell span,
+.delivery-dark .delivery-date-cell {
+  color: #96a49a;
+}
+
+.delivery-dark .delivery-location-cell {
+  color: #a8b6ac;
+}
+
+.delivery-dark .delivery-amount-cell {
+  color: #9ce0b2;
+}
+
+.delivery-dark .delivery-action-btn {
+  color: #aab8ae;
+  background: #25382c;
+  border-color: #35483a;
+}
+
+.delivery-dark .delivery-action-btn.view:hover:not(:disabled) {
+  color: #83b8f0;
+  background: #243b51;
+  border-color: #34536d;
+}
+
+.delivery-dark .delivery-action-btn.call:hover:not(:disabled) {
+  color: #7ed5a0;
+  background: #234333;
+  border-color: #345c42;
+}
+
+.delivery-dark .delivery-action-btn.update:hover:not(:disabled) {
+  color: #e6c16e;
+  background: #463a24;
+  border-color: #66512d;
+}
+
+.delivery-dark .delivery-table-empty > div {
+  color: #8fa094;
+}
+
+.delivery-dark .delivery-table-empty strong {
+  color: #dce7de;
+}
+
+.delivery-dark .delivery-table-empty span {
+  color: #91a096;
+}
+
+.delivery-dark .delivery-table-mobile-note {
+  color: #91a096;
+  background: #203329;
+  border-top-color: #304237;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 768px) {
+  .delivery-table-heading {
+    padding: 18px;
+  }
+
+  .delivery-table-heading h3 {
+    font-size: 15px;
+  }
+
+  .delivery-table {
+    min-width: 850px;
+  }
+
+  .delivery-table th {
+    padding: 13px 15px;
+  }
+
+  .delivery-table td {
+    padding: 14px 15px;
+  }
+
+  .delivery-table-mobile-note {
+    display: block;
+  }
+}
+
+@media (max-width: 480px) {
+  .delivery-table-heading {
+    align-items: flex-start;
+    padding: 16px;
+  }
+
+  .delivery-table-heading p {
+    max-width: 210px;
+  }
+
+  .delivery-table-count {
+    min-width: auto;
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+}

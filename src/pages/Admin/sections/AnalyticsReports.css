@@ -1,0 +1,645 @@
+
+/* =========================================
+   ANALYTICS & REPORTS
+========================================= */
+
+.analytics-page {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  color: var(--admin-text);
+}
+
+/* =========================================
+   PAGE INTRO
+========================================= */
+
+.analytics-page .admin-page-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.analytics-page .admin-page-intro h2 {
+  margin: 0 0 7px;
+  font-size: 23px;
+  font-weight: 700;
+  color: var(--admin-text);
+}
+
+.analytics-page .admin-page-intro p {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+
+/* =========================================
+   NAVIGATION TABS
+========================================= */
+
+.analytics-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background: var(--admin-card);
+  border: 1px solid var(--admin-border);
+  border-radius: 12px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.analytics-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 11px 15px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--admin-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.analytics-tabs button:hover {
+  background: var(--admin-bg);
+  color: var(--admin-text);
+}
+
+.analytics-tabs button.active {
+  background: var(--admin-gold-light);
+  color: var(--admin-gold);
+}
+
+.analytics-tabs button svg {
+  flex-shrink: 0;
+}
+
+/* =========================================
+   SUMMARY CARDS
+========================================= */
+
+.analytics-page .admin-finance-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 17px;
+  width: 100%;
+}
+
+.analytics-page .admin-finance-card {
+  min-width: 0;
+  padding: 21px;
+  background: var(--admin-card);
+  border: 1px solid var(--admin-border);
+  border-radius: 13px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.analytics-page .admin-finance-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 7px 20px rgba(0, 0, 0, 0.06);
+}
+
+.analytics-page .admin-finance-card > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 43px;
+  height: 43px;
+  margin-bottom: 15px;
+  border-radius: 11px;
+  background: var(--admin-gold-light);
+  color: var(--admin-gold);
+}
+
+.analytics-page .admin-finance-card p {
+  margin: 0 0 9px;
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.analytics-page .admin-finance-card h3 {
+  margin: 0;
+  color: var(--admin-text);
+  font-size: 21px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.analytics-page .admin-finance-card small {
+  display: block;
+  margin-top: 9px;
+  color: var(--admin-muted);
+  font-size: 11px;
+}
+
+/* =========================================
+   PANELS
+========================================= */
+
+.analytics-page .admin-panel {
+  min-width: 0;
+  padding: 22px;
+  background: var(--admin-card);
+  border: 1px solid var(--admin-border);
+  border-radius: 13px;
+}
+
+.analytics-page .admin-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+
+.analytics-page .admin-panel-heading h3 {
+  margin: 0 0 6px;
+  color: var(--admin-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.analytics-page .admin-panel-heading p {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.analytics-page .admin-panel-heading > svg {
+  color: var(--admin-gold);
+}
+
+/* =========================================
+   SELECT INPUTS
+========================================= */
+
+.analytics-page select,
+.analytics-report-form select {
+  min-width: 125px;
+  padding: 10px 13px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  outline: none;
+  background: var(--admin-bg);
+  color: var(--admin-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.analytics-page select:focus,
+.analytics-report-form select:focus {
+  border-color: var(--admin-gold);
+}
+
+/* =========================================
+   REVENUE CHART
+========================================= */
+
+.analytics-chart-panel {
+  overflow: hidden;
+}
+
+.analytics-page .admin-report-chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 15px;
+  width: 100%;
+  height: 270px;
+  padding: 20px 10px 0;
+  border-bottom: 1px solid var(--admin-border);
+}
+
+.analytics-page .admin-report-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  height: 100%;
+  min-width: 0;
+}
+
+.analytics-page .admin-report-bar-area {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  max-width: 54px;
+  height: 100%;
+  min-height: 0;
+}
+
+.analytics-page .admin-report-bar {
+  width: 100%;
+  min-height: 5px;
+  border-radius: 7px 7px 2px 2px;
+  background: linear-gradient(
+    180deg,
+    var(--admin-gold),
+    #d5b77e
+  );
+  transition: height 0.35s ease, opacity 0.2s ease;
+  cursor: pointer;
+}
+
+.analytics-page .admin-report-bar:hover {
+  opacity: 0.75;
+}
+
+.analytics-page .admin-report-column > span {
+  color: var(--admin-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.analytics-page .admin-report-column small {
+  color: var(--admin-text);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* =========================================
+   SUMMARY ROW
+========================================= */
+
+.analytics-summary-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 22px;
+}
+
+.analytics-summary-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 17px;
+  background: var(--admin-bg);
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.analytics-summary-row span {
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.analytics-summary-row strong {
+  color: var(--admin-text);
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* =========================================
+   SEARCH TOOLBAR
+========================================= */
+
+.analytics-page .admin-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.analytics-page .admin-search-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 370px;
+  padding: 11px 13px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: var(--admin-bg);
+  color: var(--admin-muted);
+}
+
+.analytics-page .admin-search-field input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--admin-text);
+  font-size: 12px;
+}
+
+.analytics-page .admin-search-field input::placeholder {
+  color: var(--admin-muted);
+}
+
+/* =========================================
+   DATA TABLE
+========================================= */
+
+.analytics-page .admin-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.analytics-page .admin-table {
+  width: 100%;
+  min-width: 580px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.analytics-page .admin-table th {
+  padding: 14px 15px;
+  background: var(--admin-bg);
+  color: var(--admin-muted);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.analytics-page .admin-table td {
+  padding: 15px;
+  border-bottom: 1px solid var(--admin-border);
+  color: var(--admin-text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.analytics-page .admin-table tbody tr {
+  transition: background 0.2s ease;
+}
+
+.analytics-page .admin-table tbody tr:hover {
+  background: var(--admin-bg);
+}
+
+.analytics-page .admin-table td strong {
+  font-weight: 600;
+}
+
+.analytics-page .admin-table-empty {
+  padding: 30px !important;
+  text-align: center;
+  color: var(--admin-muted) !important;
+}
+
+/* =========================================
+   ORDER ANALYTICS
+========================================= */
+
+.analytics-order-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.analytics-order-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 18px;
+  background: var(--admin-bg);
+  border: 1px solid var(--admin-border);
+  border-radius: 11px;
+}
+
+.analytics-order-card > svg {
+  color: var(--admin-gold);
+}
+
+.analytics-order-card span {
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.analytics-order-card strong {
+  color: var(--admin-text);
+  font-size: 24px;
+}
+
+.analytics-order-card small {
+  color: var(--admin-muted);
+  font-size: 10px;
+}
+
+/* =========================================
+   REPORT GENERATOR
+========================================= */
+
+.analytics-report-generator {
+  min-height: 280px;
+}
+
+.analytics-report-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 18px;
+  margin-top: 25px;
+}
+
+.analytics-report-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: var(--admin-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.analytics-report-form select {
+  width: 100%;
+  height: 43px;
+}
+
+.analytics-report-form button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+/* =========================================
+   EXPORT REPORT CARDS
+========================================= */
+
+.analytics-export-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.analytics-export-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  background: var(--admin-bg);
+  border: 1px solid var(--admin-border);
+  border-radius: 11px;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.analytics-export-card:hover {
+  border-color: var(--admin-gold);
+  transform: translateY(-2px);
+}
+
+.analytics-export-card > svg {
+  flex-shrink: 0;
+  color: var(--admin-gold);
+}
+
+.analytics-export-card > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.analytics-export-card h3 {
+  margin: 0 0 6px;
+  color: var(--admin-text);
+  font-size: 13px;
+}
+
+.analytics-export-card p {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.analytics-page .finance-icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: var(--admin-card);
+  color: var(--admin-gold);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.analytics-page .finance-icon-button:hover {
+  background: var(--admin-gold-light);
+  border-color: var(--admin-gold);
+}
+
+/* =========================================
+   NOTICE
+========================================= */
+
+.analytics-page .admin-section-note,
+.analytics-page .finance-notice {
+  padding: 14px 16px;
+  border: 1px solid var(--admin-border);
+  border-radius: 9px;
+  background: var(--admin-bg);
+  color: var(--admin-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1200px) {
+  .analytics-page .admin-finance-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .analytics-order-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .analytics-page {
+    gap: 16px;
+  }
+
+  .analytics-page .admin-page-intro h2 {
+    font-size: 20px;
+  }
+
+  .analytics-page .admin-panel {
+    padding: 16px;
+  }
+
+  .analytics-page .admin-report-chart {
+    height: 220px;
+    gap: 8px;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+
+  .analytics-page .admin-report-column > span {
+    font-size: 10px;
+  }
+
+  .analytics-order-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .analytics-export-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-summary-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .analytics-page .admin-finance-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-page .admin-page-intro {
+    align-items: flex-start;
+  }
+
+  .analytics-page .admin-report-chart {
+    height: 190px;
+  }
+
+  .analytics-order-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+
+  .analytics-order-card {
+    padding: 13px;
+  }
+
+  .analytics-report-form {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-report-form button {
+    grid-column: auto;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .analytics-page .admin-panel-heading {
+    align-items: flex-start;
+  }
+}

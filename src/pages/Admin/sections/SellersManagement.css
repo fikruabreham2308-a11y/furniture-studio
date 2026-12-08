@@ -1,0 +1,648 @@
+
+/* =========================================
+   SELLER MANAGEMENT
+========================================= */
+
+.sellers-management {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.sellers-page-intro {
+  margin-bottom: 0;
+}
+
+/* =========================================
+   SELLER STATISTICS
+========================================= */
+
+.seller-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.seller-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px 16px;
+  background: var(--admin-card);
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.seller-stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.06);
+}
+
+.seller-stat-card > div:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+}
+
+.seller-stat-card span {
+  color: var(--admin-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.seller-stat-card strong {
+  color: var(--admin-text);
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.seller-stat-card small {
+  color: var(--admin-muted);
+  font-size: 11px;
+}
+
+.seller-stat-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.seller-stat-icon.total {
+  color: #6d83d8;
+  background: rgba(109, 131, 216, 0.13);
+}
+
+.seller-stat-icon.pending {
+  color: #d39a3c;
+  background: rgba(211, 154, 60, 0.14);
+}
+
+.seller-stat-icon.approved {
+  color: #369d72;
+  background: rgba(54, 157, 114, 0.13);
+}
+
+.seller-stat-icon.rejected {
+  color: #d45c63;
+  background: rgba(212, 92, 99, 0.13);
+}
+
+.seller-stat-icon.suspended {
+  color: #9b78c9;
+  background: rgba(155, 120, 201, 0.14);
+}
+
+/* =========================================
+   SELLER TOOLBAR
+========================================= */
+
+.sellers-table-panel {
+  overflow: hidden;
+}
+
+.sellers-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 22px 22px 18px;
+}
+
+.sellers-toolbar h3 {
+  margin: 0 0 5px;
+  color: var(--admin-text);
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.sellers-toolbar p {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.sellers-toolbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sellers-toolbar-controls .admin-search-field {
+  min-width: 260px;
+}
+
+.sellers-toolbar-controls select {
+  min-height: 42px;
+  padding: 0 34px 0 12px;
+  color: var(--admin-text);
+  background: var(--admin-card);
+  border: 1px solid var(--admin-border);
+  border-radius: 9px;
+  outline: none;
+}
+
+/* =========================================
+   SELLER TABLE
+========================================= */
+
+.sellers-table {
+  min-width: 1050px;
+}
+
+.seller-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 170px;
+}
+
+.seller-avatar,
+.seller-profile-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #fff;
+  background: linear-gradient(135deg, #b89458, #8d7043);
+  font-weight: 700;
+}
+
+.seller-avatar {
+  width: 39px;
+  height: 39px;
+  border-radius: 11px;
+  font-size: 15px;
+}
+
+.seller-name-cell > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.seller-name-cell strong {
+  color: var(--admin-text);
+  font-size: 12px;
+}
+
+.seller-name-cell small,
+.seller-contact-cell small {
+  color: var(--admin-muted);
+  font-size: 10px;
+}
+
+.seller-contact-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.seller-contact-cell span {
+  color: var(--admin-text);
+}
+
+.seller-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--admin-text);
+}
+
+.seller-number svg {
+  color: var(--admin-muted);
+}
+
+.seller-earnings {
+  color: var(--admin-text);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.seller-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.seller-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--admin-muted);
+  background: transparent;
+  border: 1px solid var(--admin-border);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.seller-actions button:hover {
+  color: var(--admin-gold);
+  background: var(--admin-gold-light);
+  border-color: var(--admin-gold);
+}
+
+.seller-actions .seller-action-approve:hover {
+  color: #369d72;
+  background: rgba(54, 157, 114, 0.12);
+  border-color: #369d72;
+}
+
+.seller-actions .seller-action-reject:hover,
+.seller-actions .seller-action-delete:hover {
+  color: #d45c63;
+  background: rgba(212, 92, 99, 0.12);
+  border-color: #d45c63;
+}
+
+.seller-actions .seller-action-suspend:hover {
+  color: #9b78c9;
+  background: rgba(155, 120, 201, 0.12);
+  border-color: #9b78c9;
+}
+
+.sellers-table-footer {
+  padding: 14px 22px;
+  color: var(--admin-muted);
+  border-top: 1px solid var(--admin-border);
+  font-size: 11px;
+}
+
+/* =========================================
+   SELLER DETAILS MODAL
+========================================= */
+
+.seller-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(10, 15, 12, 0.62);
+  backdrop-filter: blur(5px);
+}
+
+.seller-details-modal {
+  width: 100%;
+  max-width: 680px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 25px;
+  color: var(--admin-text);
+  background: var(--admin-card);
+  border: 1px solid var(--admin-border);
+  border-radius: 18px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.25);
+  animation: sellerModalIn 0.22s ease;
+}
+
+@keyframes sellerModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.seller-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 23px;
+}
+
+.seller-modal-eyebrow {
+  color: var(--admin-gold);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.seller-modal-header h3 {
+  margin: 5px 0 0;
+  color: var(--admin-text);
+  font-size: 21px;
+}
+
+.seller-modal-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 35px;
+  height: 35px;
+  color: var(--admin-muted);
+  background: var(--admin-bg);
+  border: 1px solid var(--admin-border);
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.seller-modal-close:hover {
+  color: var(--admin-text);
+  border-color: var(--admin-gold);
+}
+
+.seller-profile-heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 18px;
+  margin-bottom: 22px;
+  background: var(--admin-bg);
+  border: 1px solid var(--admin-border);
+  border-radius: 13px;
+}
+
+.seller-profile-avatar {
+  width: 58px;
+  height: 58px;
+  border-radius: 15px;
+  font-size: 23px;
+}
+
+.seller-profile-heading h4 {
+  margin: 0 0 4px;
+  color: var(--admin-text);
+  font-size: 17px;
+}
+
+.seller-profile-heading p {
+  margin: 0 0 8px;
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.seller-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+  margin-bottom: 22px;
+}
+
+.seller-detail-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.seller-detail-item > svg {
+  flex-shrink: 0;
+  color: var(--admin-gold);
+}
+
+.seller-detail-item > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 5px;
+}
+
+.seller-detail-item small,
+.seller-profile-description small {
+  color: var(--admin-muted);
+  font-size: 10px;
+}
+
+.seller-detail-item strong {
+  overflow-wrap: anywhere;
+  color: var(--admin-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.seller-profile-description {
+  padding: 15px;
+  margin-bottom: 20px;
+  background: var(--admin-bg);
+  border: 1px solid var(--admin-border);
+  border-radius: 11px;
+}
+
+.seller-profile-description p {
+  margin: 7px 0 0;
+  color: var(--admin-text);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.seller-performance-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 23px;
+}
+
+.seller-performance-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 14px 11px;
+  background: var(--admin-bg);
+  border: 1px solid var(--admin-border);
+  border-radius: 11px;
+}
+
+.seller-performance-grid svg {
+  color: var(--admin-gold);
+}
+
+.seller-performance-grid span {
+  color: var(--admin-muted);
+  font-size: 10px;
+}
+
+.seller-performance-grid strong {
+  overflow-wrap: anywhere;
+  color: var(--admin-text);
+  font-size: 13px;
+}
+
+.seller-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 17px;
+  border-top: 1px solid var(--admin-border);
+}
+
+.seller-modal-footer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 39px;
+  padding: 0 15px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.seller-modal-secondary {
+  color: var(--admin-text);
+  background: var(--admin-bg);
+  border: 1px solid var(--admin-border);
+}
+
+.seller-modal-secondary:hover {
+  border-color: var(--admin-gold);
+}
+
+.seller-modal-primary {
+  color: #fff;
+  background: var(--admin-gold);
+  border: 1px solid var(--admin-gold);
+}
+
+.seller-modal-primary:hover {
+  filter: brightness(1.08);
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1200px) {
+  .seller-stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .seller-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .seller-stat-card {
+    padding: 14px 11px;
+    gap: 10px;
+  }
+
+  .seller-stat-icon {
+    width: 37px;
+    height: 37px;
+  }
+
+  .seller-stat-card strong {
+    font-size: 21px;
+  }
+
+  .sellers-toolbar {
+    align-items: stretch;
+    padding: 17px;
+  }
+
+  .sellers-toolbar-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sellers-toolbar-controls .admin-search-field {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .sellers-toolbar-controls select {
+    width: 100%;
+  }
+
+  .seller-details-modal {
+    padding: 19px;
+  }
+}
+
+@media (max-width: 480px) {
+  .seller-stats-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .seller-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .seller-performance-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .seller-modal-overlay {
+    padding: 10px;
+  }
+
+  .seller-modal-footer {
+    flex-direction: column-reverse;
+  }
+
+  .seller-modal-footer button {
+    width: 100%;
+  }
+}
+
+
+/* addition on the css file  */
+/* =========================================
+   SELLER MANAGEMENT - DARK MODE TEXT FIX
+========================================= */
+
+.admin-dashboard.admin-dark .seller-stat-card {
+  background: #202723;
+  border-color: #354039;
+}
+
+.admin-dashboard.admin-dark .seller-stat-card span,
+.admin-dashboard.admin-dark .seller-stat-card small {
+  color: #c2cbc4 !important;
+}
+
+.admin-dashboard.admin-dark .seller-stat-card strong {
+  color: #ffffff !important;
+}
+
+.admin-dashboard.admin-dark .sellers-toolbar h3,
+.admin-dashboard.admin-dark .seller-name-cell strong,
+.admin-dashboard.admin-dark .seller-contact-cell span,
+.admin-dashboard.admin-dark .seller-number,
+.admin-dashboard.admin-dark .seller-earnings {
+  color: #edf0eb !important;
+}
+
+.admin-dashboard.admin-dark .sellers-toolbar p,
+.admin-dashboard.admin-dark .seller-name-cell small,
+.admin-dashboard.admin-dark .seller-contact-cell small,
+.admin-dashboard.admin-dark .sellers-table-footer {
+  color: #aeb9b0 !important;
+}
+
+.admin-dashboard.admin-dark .sellers-toolbar-controls select {
+  color: #ffffff !important;
+  background-color: #202723 !important;
+  border-color: #465249 !important;
+}
+
+.admin-dashboard.admin-dark .sellers-toolbar-controls select option {
+  color: #ffffff;
+  background-color: #202723;
+}
