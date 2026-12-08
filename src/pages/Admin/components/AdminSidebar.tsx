@@ -25,6 +25,7 @@ interface AdminSidebarProps {
   onLogout: () => void
   isOpen: boolean
   onClose: () => void
+  isSuperAdmin: boolean
 }
 
 const navigation: {
@@ -49,6 +50,7 @@ export default function AdminSidebar({
   onLogout,
   isOpen,
   onClose,
+  isSuperAdmin,
 }: AdminSidebarProps) {
   const navigate = useNavigate()
 
@@ -56,6 +58,12 @@ export default function AdminSidebar({
     navigate('/')
     onClose()
   }
+
+  // Show Super Admin navigation only to Super Admin accounts.
+  const visibleNavigation = navigation.filter(
+    ({ label }) =>
+      label !== 'Super Admin' || isSuperAdmin
+  )
 
   return (
     <>
@@ -78,7 +86,9 @@ export default function AdminSidebar({
 
           <div>
             <strong>Furniture Studio</strong>
-            <span>SUPER ADMIN</span>
+            <span>
+              {isSuperAdmin ? 'SUPER ADMIN' : 'ADMIN'}
+            </span>
           </div>
 
           <button
@@ -95,7 +105,7 @@ export default function AdminSidebar({
         </div>
 
         <nav className="admin-navigation">
-          {navigation.map(({ label, icon: Icon }) => (
+          {visibleNavigation.map(({ label, icon: Icon }) => (
             <button
               key={label}
               className={`admin-nav-item ${
@@ -107,6 +117,7 @@ export default function AdminSidebar({
               }}
             >
               <Icon size={19} />
+
               <span>{label}</span>
 
               {label === 'User Management' && (

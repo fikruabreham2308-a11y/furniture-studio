@@ -4,12 +4,12 @@
 ========================================= */
 
 export type AdminSection =
-  | 'Dashboard'
+  | 'Overview'
   | 'Product Management'
   | 'Seller Management'
   | 'Customer Management'
   | 'Order Management'
-  | 'Payment Management'
+  | 'Payments & Earnings'
   | 'Analytics & Reports'
   | 'User Management'
   | 'Super Admin'

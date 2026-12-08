@@ -2,6 +2,8 @@
 import { useState } from 'react'
 import './AdminDashboard.css'
 
+import { useAuth } from '../../context/AuthContext'
+
 import AdminSidebar from './components/AdminSidebar'
 import AdminHeader from './components/AdminHeader'
 import AdminOverview from './components/AdminOverview'
@@ -18,19 +20,12 @@ import AdminSettings from './sections/AdminSettings'
 
 import type { AdminSection } from './types/admin.types'
 
-/* =========================================
-   ADMIN DASHBOARD PROPS
-========================================= */
-
 interface AdminDashboardProps {
   onLogout?: () => void
 }
 
-/* =========================================
-   ADMIN DASHBOARD COMPONENT
-========================================= */
-
 function AdminDashboard({ onLogout }: AdminDashboardProps) {
+  const { profile, loading } = useAuth()
 
   const [activeSection, setActiveSection] =
     useState<AdminSection>('Overview')
@@ -38,17 +33,33 @@ function AdminDashboard({ onLogout }: AdminDashboardProps) {
   const [darkMode, setDarkMode] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
-  /* =========================================
-     TOGGLE DARK MODE
-  ========================================= */
+  // Read the real role from Firebase.
+  const isSuperAdmin = profile?.role === 'superAdmin'
+
+  const isAuthorized =
+    profile?.status === 'active' &&
+    (profile.role === 'admin' || isSuperAdmin)
+
+  // Wait until Firebase has loaded the user's profile.
+  if (loading) {
+    return <div>Loading administrator account...</div>
+  }
+
+  // Prevent inactive or unauthorized accounts from opening this dashboard.
+  if (!isAuthorized) {
+    return (
+      <div className="admin-panel">
+        <h2>Access Denied</h2>
+        <p>
+          Your account is not authorized to access the Admin Dashboard.
+        </p>
+      </div>
+    )
+  }
 
   const toggleDarkMode = () => {
     setDarkMode((previous) => !previous)
   }
-
-  /* =========================================
-     LOGOUT HANDLER
-  ========================================= */
 
   const handleLogout = () => {
     if (onLogout) {
@@ -58,10 +69,6 @@ function AdminDashboard({ onLogout }: AdminDashboardProps) {
     }
   }
 
-  /* =========================================
-     SELLER APPROVAL HANDLERS
-  ========================================= */
-
   const handleApproveSeller = (id: string) => {
     window.alert(`Seller ${id} approved successfully in this demo.`)
   }
@@ -70,9 +77,14 @@ function AdminDashboard({ onLogout }: AdminDashboardProps) {
     window.alert(`Seller ${id} rejected in this demo.`)
   }
 
-  /* =========================================
-     SECTION DESCRIPTIONS
-  ========================================= */
+  const handleNavigate = (section: AdminSection) => {
+    // Only Super Admin can open the Super Admin section.
+    if (section === 'Super Admin' && !isSuperAdmin) {
+      return
+    }
+
+    setActiveSection(section)
+  }
 
   const sectionDescriptions: Partial<Record<AdminSection, string>> = {
     'Product Management':
@@ -103,17 +115,12 @@ function AdminDashboard({ onLogout }: AdminDashboardProps) {
       'Manage your administrator profile, security and dashboard preferences.',
   }
 
-  /* =========================================
-     RENDER ACTIVE DASHBOARD SECTION
-  ========================================= */
-
   const renderContent = () => {
     switch (activeSection) {
-
       case 'Overview':
         return (
           <AdminOverview
-            onNavigate={setActiveSection}
+            onNavigate={handleNavigate}
             onApproveSeller={handleApproveSeller}
             onRejectSeller={handleRejectSeller}
           />
@@ -141,15 +148,14 @@ function AdminDashboard({ onLogout }: AdminDashboardProps) {
         return <UserManagement />
 
       case 'Super Admin':
-        return <SuperAdmin />
+        return isSuperAdmin ? <SuperAdmin /> : null
 
-     case 'Admin Settings':
-     return <AdminSettings />
+      case 'Admin Settings':
+        return <AdminSettings />
 
       default:
         return (
           <div className="admin-panel admin-coming-soon">
-
             <div className="admin-coming-icon">
               <span>⚙</span>
             </div>
@@ -165,15 +171,10 @@ function AdminDashboard({ onLogout }: AdminDashboardProps) {
               This section is prepared for implementation.
               Its management functions will be added next.
             </span>
-
           </div>
         )
     }
   }
-
-  /* =========================================
-     MAIN DASHBOARD LAYOUT
-  ========================================= */
 
   return (
     <div className={`admin-dashboard ${darkMode ? 'admin-dark' : ''}`}>
@@ -181,10 +182,11 @@ function AdminDashboard({ onLogout }: AdminDashboardProps) {
       {/* Sidebar */}
       <AdminSidebar
         activeSection={activeSection}
-        onNavigate={setActiveSection}
+        onNavigate={handleNavigate}
         onLogout={handleLogout}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        isSuperAdmin={isSuperAdmin}
       />
 
       {/* Main dashboard content */}
@@ -204,7 +206,6 @@ function AdminDashboard({ onLogout }: AdminDashboardProps) {
         </section>
 
       </main>
-
     </div>
   )
 }

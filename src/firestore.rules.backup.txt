@@ -1,0 +1,284 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================
+    // HELPER FUNCTIONS
+    // =========================================
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userExists(uid) {
+      return exists(
+        /databases/$(database)/documents/users/$(uid)
+      );
+    }
+
+    function userProfile() {
+      return get(
+        /databases/$(database)/documents/users/$(request.auth.uid)
+      ).data;
+    }
+
+    function isActiveUser() {
+      return signedIn()
+        && userExists(request.auth.uid)
+        && userProfile().status == 'active';
+    }
+
+    function isAdmin() {
+      return isActiveUser()
+        && userProfile().role == 'admin';
+    }
+
+    function isSeller() {
+      return isActiveUser()
+        && userProfile().role == 'seller';
+    }
+
+    // =========================================
+    // 1. USER PROFILES
+    // =========================================
+
+    match /users/{userId} {
+
+      allow get: if signedIn()
+        && (
+          request.auth.uid == userId
+          || isAdmin()
+        );
+
+      allow list: if isAdmin();
+
+      // New customers can create their own profiles.
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasAll([
+          'uid',
+          'fullName',
+          'email',
+          'role',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'fullName',
+          'email',
+          'phone',
+          'photoURL',
+          'role',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.uid == userId
+        && request.resource.data.fullName is string
+        && request.resource.data.email is string
+        && request.resource.data.role == 'customer'
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // Customers can update basic profile information.
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'fullName',
+            'phone',
+            'photoURL',
+            'updatedAt'
+          ])
+        && request.resource.data.updatedAt == request.time;
+
+      // Admin can manage user roles and statuses.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'fullName',
+            'email',
+            'phone',
+            'photoURL',
+            'role',
+            'status',
+            'updatedAt'
+          ])
+        && request.resource.data.role in [
+          'admin',
+          'seller',
+          'employee',
+          'delivery',
+          'customer'
+        ]
+        && request.resource.data.status in [
+          'active',
+          'pending',
+          'suspended',
+          'rejected'
+        ]
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // =========================================
+    // 2. SELLER APPLICATIONS
+    // =========================================
+
+    match /sellerApplications/{applicationId} {
+
+      // Applicants can read their own application.
+      allow get: if signedIn()
+        && (
+          request.auth.uid == applicationId
+          || isAdmin()
+        );
+
+      allow list: if isAdmin();
+
+      // Customers can create applications for themselves.
+      allow create: if isActiveUser()
+        && userProfile().role == 'customer'
+        && request.auth.uid == applicationId
+
+        && request.resource.data.keys().hasAll([
+          'ownerUid',
+          'ownerName',
+          'businessName',
+          'email',
+          'phone',
+          'location',
+          'category',
+          'description',
+          'documentName',
+          'documentUrl',
+          'documentStoragePath',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'ownerUid',
+          'ownerName',
+          'businessName',
+          'email',
+          'phone',
+          'location',
+          'category',
+          'description',
+          'documentName',
+          'documentUrl',
+          'documentStoragePath',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerName is string
+        && request.resource.data.businessName is string
+        && request.resource.data.email is string
+        && request.resource.data.phone is string
+        && request.resource.data.location is string
+        && request.resource.data.category is string
+        && request.resource.data.description is string
+        && request.resource.data.documentName is string
+        && request.resource.data.documentUrl is string
+        && request.resource.data.documentStoragePath is string
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // Only admin can review applications.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'status',
+            'reviewedAt',
+            'reviewedBy',
+            'rejectionReason'
+          ])
+        && request.resource.data.status in [
+          'pending',
+          'approved',
+          'rejected'
+        ];
+
+      allow delete: if isAdmin();
+    }
+
+    // =========================================
+    // 3. PRODUCTS
+    // =========================================
+
+    match /products/{productId} {
+
+      // Public can browse approved products.
+      // Sellers can read their own products.
+      // Admin can read all products.
+      allow read: if
+        resource.data.status == 'approved'
+        || (
+          signedIn()
+          && resource.data.sellerId == request.auth.uid
+          && isSeller()
+        )
+        || isAdmin();
+
+      // Only active sellers can create products.
+      allow create: if isSeller()
+        && request.resource.data.sellerId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.name is string
+        && request.resource.data.price is number
+        && request.resource.data.image is string;
+
+      // Sellers can update permitted product details.
+      allow update: if isSeller()
+        && resource.data.sellerId == request.auth.uid
+        && request.resource.data.sellerId == resource.data.sellerId
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'name',
+            'description',
+            'category',
+            'subcategory',
+            'price',
+            'image',
+            'images',
+            'inventory',
+            'stock',
+            'updatedAt'
+          ]);
+
+      // Admin can manage products.
+      allow update: if isAdmin();
+
+      allow delete: if isAdmin()
+        || (
+          isSeller()
+          && resource.data.sellerId == request.auth.uid
+        );
+    }
+
+    // =========================================
+    // DEFAULT: DENY EVERYTHING ELSE
+    // =========================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
