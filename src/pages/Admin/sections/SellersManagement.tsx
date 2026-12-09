@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Search,
   Users,
@@ -18,6 +18,22 @@ import {
   Store,
   XCircle,
 } from 'lucide-react'
+
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  
+  serverTimestamp,
+  writeBatch,
+} from 'firebase/firestore'
+
+
+
+import './SellersManagement.css'
+
+import { auth, db } from '../../../config/firebase'
 import './SellersManagement.css'
 
 type SellerStatus = 'Pending' | 'Approved' | 'Rejected' | 'Suspended'
@@ -38,108 +54,96 @@ interface Seller {
   description: string
 }
 
-const initialSellers: Seller[] = [
-  {
-    id: 'SEL-001',
-    storeName: 'Modern Living',
-    ownerName: 'Abebe Kebede',
-    email: 'modernliving@example.com',
-    phone: '+251 911 234 567',
-    location: 'Addis Ababa, Ethiopia',
-    category: 'Living Room Furniture',
-    status: 'Approved',
-    totalProducts: 24,
-    totalSales: 156,
-    totalEarnings: 485000,
-    joinedAt: '2026-08-12',
-    description: 'Modern and comfortable furniture for contemporary homes.',
-  },
-  {
-    id: 'SEL-002',
-    storeName: 'WoodCraft Store',
-    ownerName: 'Mekdes Alemu',
-    email: 'woodcraft@example.com',
-    phone: '+251 922 345 678',
-    location: 'Hawassa, Ethiopia',
-    category: 'Wooden Furniture',
-    status: 'Pending',
-    totalProducts: 12,
-    totalSales: 0,
-    totalEarnings: 0,
-    joinedAt: '2026-11-18',
-    description: 'Handcrafted wooden furniture made with quality materials.',
-  },
-  {
-    id: 'SEL-003',
-    storeName: 'Elegant Furniture',
-    ownerName: 'Dawit Tesfaye',
-    email: 'elegant@example.com',
-    phone: '+251 933 456 789',
-    location: 'Adama, Ethiopia',
-    category: 'Bedroom Furniture',
-    status: 'Approved',
-    totalProducts: 36,
-    totalSales: 214,
-    totalEarnings: 720500,
-    joinedAt: '2026-07-05',
-    description: 'Elegant bedroom furniture and interior solutions.',
-  },
-  {
-    id: 'SEL-004',
-    storeName: 'Office Design',
-    ownerName: 'Sara Bekele',
-    email: 'officedesign@example.com',
-    phone: '+251 944 567 890',
-    location: 'Addis Ababa, Ethiopia',
-    category: 'Office Furniture',
-    status: 'Rejected',
-    totalProducts: 8,
-    totalSales: 0,
-    totalEarnings: 0,
-    joinedAt: '2026-10-22',
-    description: 'Office desks, chairs and professional workspace furniture.',
-  },
-  {
-    id: 'SEL-005',
-    storeName: 'Comfort Home',
-    ownerName: 'Samuel Girma',
-    email: 'comforthome@example.com',
-    phone: '+251 955 678 901',
-    location: 'Jimma, Ethiopia',
-    category: 'Home Furniture',
-    status: 'Suspended',
-    totalProducts: 19,
-    totalSales: 87,
-    totalEarnings: 198000,
-    joinedAt: '2026-06-15',
-    description: 'Affordable furniture for comfortable family living.',
-  },
-  {
-    id: 'SEL-006',
-    storeName: 'Luxury Interiors',
-    ownerName: 'Hana Worku',
-    email: 'luxury@example.com',
-    phone: '+251 966 789 012',
-    location: 'Bahir Dar, Ethiopia',
-    category: 'Luxury Furniture',
-    status: 'Approved',
-    totalProducts: 31,
-    totalSales: 132,
-    totalEarnings: 610000,
-    joinedAt: '2026-09-01',
-    description: 'Premium furniture and luxury interior collections.',
-  },
-]
-
 const formatETB = (amount: number) =>
   `ETB ${amount.toLocaleString('en-US')}`
 
+const formatDate = (value: any): string => {
+  if (!value) return 'Not available'
+
+  const date = value.toDate
+    ? value.toDate()
+    : new Date(value)
+
+  if (Number.isNaN(date.getTime())) return 'Not available'
+
+  return date.toLocaleDateString()
+}
+
 export default function SellersManagement() {
-  const [sellers, setSellers] = useState<Seller[]>(initialSellers)
+  const [sellers, setSellers] = useState<Seller[]>([])
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('All')
   const [selectedSeller, setSelectedSeller] = useState<Seller | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
+  // LOAD SELLER APPLICATIONS FROM FIRESTORE
+  const loadSellers = async () => {
+    setLoading(true)
+    setError('')
+
+    try {
+      const applicationsSnapshot = await getDocs(
+        collection(db, 'sellerApplications')
+      )
+
+      const sellerRecords = await Promise.all(
+        applicationsSnapshot.docs.map(async (applicationDocument) => {
+          const application = applicationDocument.data()
+          const uid = application.ownerUid || applicationDocument.id
+
+          const userSnapshot = await getDoc(
+            doc(db, 'users', uid)
+          )
+
+          const user = userSnapshot.exists()
+            ? userSnapshot.data()
+            : {}
+
+          let status: SellerStatus = 'Pending'
+
+          if (user.status === 'suspended') {
+            status = 'Suspended'
+          } else if (application.status === 'approved') {
+            status = 'Approved'
+          } else if (application.status === 'rejected') {
+            status = 'Rejected'
+          }
+
+          return {
+            id: uid,
+            storeName: application.businessName || 'Unnamed Store',
+            ownerName: application.ownerName || user.fullName || 'Unknown',
+            email: application.email || user.email || '',
+            phone: application.phone || user.phone || '',
+            location: application.location || '',
+            category: application.category || '',
+            status,
+            totalProducts: 0,
+            totalSales: 0,
+            totalEarnings: 0,
+            joinedAt: formatDate(application.createdAt),
+            description: application.description || '',
+          } satisfies Seller
+        })
+      )
+
+      setSellers(sellerRecords)
+    } catch (err) {
+      console.error('Error loading seller applications:', err)
+      setError(
+        'Unable to load seller applications. Check your internet connection and Firestore permissions.'
+      )
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadSellers()
+  }, [])
+
+  // SELLER STATISTICS
   const stats = useMemo(() => ({
     total: sellers.length,
     pending: sellers.filter((seller) => seller.status === 'Pending').length,
@@ -148,6 +152,7 @@ export default function SellersManagement() {
     suspended: sellers.filter((seller) => seller.status === 'Suspended').length,
   }), [sellers])
 
+  // SEARCH AND FILTER
   const filteredSellers = useMemo(() => {
     return sellers.filter((seller) => {
       const searchText = [
@@ -163,42 +168,133 @@ export default function SellersManagement() {
     })
   }, [sellers, search, filter])
 
-  const updateStatus = (id: string, status: SellerStatus) => {
-    setSellers((current) =>
-      current.map((seller) =>
-        seller.id === id ? { ...seller, status } : seller
+  // UPDATE SELLER STATUS IN FIRESTORE
+  const updateStatus = async (
+    seller: Seller,
+    status: SellerStatus
+  ) => {
+    const currentUser = auth.currentUser
+
+    if (!currentUser) {
+      setError('You must be logged in to manage seller accounts.')
+      return
+    }
+
+    try {
+      setError('')
+
+      const applicationRef = doc(db, 'sellerApplications', seller.id)
+      const userRef = doc(db, 'users', seller.id)
+
+      const userSnapshot = await getDoc(userRef)
+
+      if (!userSnapshot.exists()) {
+        throw new Error('The seller user profile could not be found.')
+      }
+
+      const batch = writeBatch(db)
+
+      // A suspended seller keeps the approved application.
+      // Suspension is stored on the user account.
+      if (status !== 'Suspended') {
+        const applicationStatus =
+          status === 'Approved'
+            ? 'approved'
+            : status === 'Rejected'
+              ? 'rejected'
+              : 'pending'
+
+        batch.update(applicationRef, {
+          status: applicationStatus,
+          reviewedAt: serverTimestamp(),
+          reviewedBy: currentUser.uid,
+        })
+      }
+
+      batch.update(userRef, {
+        role:
+          status === 'Approved' || status === 'Suspended'
+            ? 'seller'
+            : 'customer',
+        status: status === 'Suspended' ? 'suspended' : 'active',
+        updatedAt: serverTimestamp(),
+      })
+
+      await batch.commit()
+
+      // Refresh from Firestore after successful update.
+      await loadSellers()
+
+      setSelectedSeller((current) =>
+        current?.id === seller.id
+          ? { ...current, status }
+          : current
       )
-    )
-
-    setSelectedSeller((current) =>
-      current?.id === id ? { ...current, status } : current
-    )
+    } catch (err) {
+      console.error('Error updating seller:', err)
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to update seller status.'
+      )
+    }
   }
 
-  const deleteSeller = (seller: Seller) => {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete ${seller.storeName}? This action cannot be undone.`
-    )
-
-    if (!confirmed) return
-
-    setSellers((current) =>
-      current.filter((item) => item.id !== seller.id)
-    )
-
-    setSelectedSeller(null)
-  }
-
-  const handleStatusChange = (seller: Seller, status: SellerStatus) => {
+  // CONFIRM AND CHANGE STATUS
+  const handleStatusChange = (
+    seller: Seller,
+    status: SellerStatus
+  ) => {
     const messages: Record<SellerStatus, string> = {
       Approved: `Approve ${seller.storeName}? The seller will be allowed to operate their store.`,
       Rejected: `Reject the application from ${seller.storeName}?`,
       Suspended: `Suspend ${seller.storeName}? The seller will temporarily lose store access.`,
-      Pending: `Move ${seller.storeName} back to pending review?`,
+      Pending: `Move ${seller.storeName} back to pending review? Their account will return to customer status.`,
     }
 
     if (window.confirm(messages[status])) {
-      updateStatus(seller.id, status)
+      void updateStatus(seller, status)
+    }
+  }
+
+  // REMOVE APPLICATION WITHOUT DELETING AUTHENTICATION ACCOUNT
+  const deleteSeller = async (seller: Seller) => {
+    const confirmed = window.confirm(
+      `Remove ${seller.storeName}'s seller application? The Firebase Authentication account will not be deleted. The account will return to customer status.`
+    )
+
+    if (!confirmed) return
+
+    try {
+      setError('')
+
+      const userRef = doc(db, 'users', seller.id)
+      const applicationRef = doc(db, 'sellerApplications', seller.id)
+
+      const userSnapshot = await getDoc(userRef)
+      const batch = writeBatch(db)
+
+      batch.delete(applicationRef)
+
+      if (userSnapshot.exists()) {
+        batch.update(userRef, {
+          role: 'customer',
+          status: 'active',
+          updatedAt: serverTimestamp(),
+        })
+      }
+
+      await batch.commit()
+
+      setSelectedSeller(null)
+      await loadSellers()
+    } catch (err) {
+      console.error('Error removing seller application:', err)
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to remove seller application.'
+      )
     }
   }
 
@@ -220,6 +316,12 @@ export default function SellersManagement() {
         </span>
       </div>
 
+      {error && (
+        <div role="alert" className="admin-error-message">
+          {error}
+        </div>
+      )}
+
       {/* Statistics */}
       <div className="seller-stats-grid">
         <div className="seller-stat-card">
@@ -229,7 +331,7 @@ export default function SellersManagement() {
           <div>
             <span>Total Sellers</span>
             <strong>{stats.total}</strong>
-            <small>Registered accounts</small>
+            <small>Registered applications</small>
           </div>
         </div>
 
@@ -325,125 +427,135 @@ export default function SellersManagement() {
             </thead>
 
             <tbody>
-              {filteredSellers.map((seller) => (
-                <tr key={seller.id}>
-                  <td>
-                    <div className="seller-name-cell">
-                      <div className="seller-avatar">
-                        {seller.storeName.charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <strong>{seller.storeName}</strong>
-                        <small>{seller.ownerName}</small>
-                        <small className="admin-table-subtext">
-                          {seller.id}
-                        </small>
-                      </div>
-                    </div>
-                  </td>
-
-                  <td>
-                    <div className="seller-contact-cell">
-                      <span>{seller.email}</span>
-                      <small>{seller.phone}</small>
-                    </div>
-                  </td>
-
-                  <td>
-                    <span className="seller-number">
-                      <Package size={15} />
-                      {seller.totalProducts}
-                    </span>
-                  </td>
-
-                  <td>{seller.totalSales.toLocaleString()}</td>
-
-                  <td className="seller-earnings">
-                    {formatETB(seller.totalEarnings)}
-                  </td>
-
-                  <td>
-                    <span
-                      className={`admin-status-badge ${seller.status.toLowerCase()}`}
-                    >
-                      {seller.status}
-                    </span>
-                  </td>
-
-                  <td>
-                    <div className="admin-table-actions seller-actions">
-                      <button
-                        type="button"
-                        title="View seller details"
-                        aria-label={`View ${seller.storeName}`}
-                        onClick={() => setSelectedSeller(seller)}
-                      >
-                        <Eye size={16} />
-                      </button>
-
-                      {seller.status !== 'Approved' && (
-                        <button
-                          type="button"
-                          className="seller-action-approve"
-                          title="Approve seller"
-                          aria-label={`Approve ${seller.storeName}`}
-                          onClick={() =>
-                            handleStatusChange(seller, 'Approved')
-                          }
-                        >
-                          <Check size={16} />
-                        </button>
-                      )}
-
-                      {seller.status !== 'Rejected' && (
-                        <button
-                          type="button"
-                          className="seller-action-reject"
-                          title="Reject seller"
-                          aria-label={`Reject ${seller.storeName}`}
-                          onClick={() =>
-                            handleStatusChange(seller, 'Rejected')
-                          }
-                        >
-                          <X size={16} />
-                        </button>
-                      )}
-
-                      {seller.status !== 'Suspended' &&
-                        seller.status !== 'Rejected' && (
-                          <button
-                            type="button"
-                            className="seller-action-suspend"
-                            title="Suspend seller"
-                            aria-label={`Suspend ${seller.storeName}`}
-                            onClick={() =>
-                              handleStatusChange(seller, 'Suspended')
-                            }
-                          >
-                            <Ban size={16} />
-                          </button>
-                        )}
-
-                      <button
-                        type="button"
-                        className="seller-action-delete"
-                        title="Delete seller"
-                        aria-label={`Delete ${seller.storeName}`}
-                        onClick={() => deleteSeller(seller)}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-
-              {filteredSellers.length === 0 && (
+              {loading ? (
                 <tr>
                   <td colSpan={7} className="admin-table-empty">
-                    No sellers found. Try another search or status filter.
+                    Loading seller applications...
                   </td>
                 </tr>
+              ) : (
+                <>
+                  {filteredSellers.map((seller) => (
+                    <tr key={seller.id}>
+                      <td>
+                        <div className="seller-name-cell">
+                          <div className="seller-avatar">
+                            {seller.storeName.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <strong>{seller.storeName}</strong>
+                            <small>{seller.ownerName}</small>
+                            <small className="admin-table-subtext">
+                              {seller.id}
+                            </small>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td>
+                        <div className="seller-contact-cell">
+                          <span>{seller.email}</span>
+                          <small>{seller.phone}</small>
+                        </div>
+                      </td>
+
+                      <td>
+                        <span className="seller-number">
+                          <Package size={15} />
+                          {seller.totalProducts}
+                        </span>
+                      </td>
+
+                      <td>{seller.totalSales.toLocaleString()}</td>
+
+                      <td className="seller-earnings">
+                        {formatETB(seller.totalEarnings)}
+                      </td>
+
+                      <td>
+                        <span
+                          className={`admin-status-badge ${seller.status.toLowerCase()}`}
+                        >
+                          {seller.status}
+                        </span>
+                      </td>
+
+                      <td>
+                        <div className="admin-table-actions seller-actions">
+                          <button
+                            type="button"
+                            title="View seller details"
+                            aria-label={`View ${seller.storeName}`}
+                            onClick={() => setSelectedSeller(seller)}
+                          >
+                            <Eye size={16} />
+                          </button>
+
+                          {seller.status !== 'Approved' && (
+                            <button
+                              type="button"
+                              className="seller-action-approve"
+                              title="Approve seller"
+                              aria-label={`Approve ${seller.storeName}`}
+                              onClick={() =>
+                                handleStatusChange(seller, 'Approved')
+                              }
+                            >
+                              <Check size={16} />
+                            </button>
+                          )}
+
+                          {seller.status !== 'Rejected' && (
+                            <button
+                              type="button"
+                              className="seller-action-reject"
+                              title="Reject seller"
+                              aria-label={`Reject ${seller.storeName}`}
+                              onClick={() =>
+                                handleStatusChange(seller, 'Rejected')
+                              }
+                            >
+                              <X size={16} />
+                            </button>
+                          )}
+
+                          {seller.status !== 'Suspended' &&
+                            seller.status !== 'Rejected' && (
+                              <button
+                                type="button"
+                                className="seller-action-suspend"
+                                title="Suspend seller"
+                                aria-label={`Suspend ${seller.storeName}`}
+                                onClick={() =>
+                                  handleStatusChange(seller, 'Suspended')
+                                }
+                              >
+                                <Ban size={16} />
+                              </button>
+                            )}
+
+                          <button
+                            type="button"
+                            className="seller-action-delete"
+                            title="Remove seller application"
+                            aria-label={`Remove ${seller.storeName}`}
+                            onClick={() => void deleteSeller(seller)}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+
+                  {filteredSellers.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="admin-table-empty">
+                        No sellers found. Try another search or status filter.
+                      </td>
+                    </tr>
+                  )}
+                </>
               )}
             </tbody>
           </table>

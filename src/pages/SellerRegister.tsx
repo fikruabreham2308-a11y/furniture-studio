@@ -21,6 +21,15 @@ import {
   LockKeyhole,
 } from 'lucide-react'
 
+import {
+  doc,
+  getDoc,
+  setDoc,
+  serverTimestamp,
+} from 'firebase/firestore'
+
+import { auth, db } from '../config/firebase'
+
 import heroImage from '../assets/furniture-hero.jpg'
 
 import './SellerRegister.css'
@@ -36,8 +45,9 @@ function SellerRegister() {
     description: '',
   })
 
-  const [document, setDocument] = useState<File | null>(null)
   const [submitted, setSubmitted] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [selectedDocument, setSelectedDocument] = useState<File | null>(null)
 
   const handleChange = (
     event: ChangeEvent<
@@ -52,51 +62,192 @@ function SellerRegister() {
     }))
   }
 
+  // Validate and select the optional business document.
   const handleDocumentChange = (
     event: ChangeEvent<HTMLInputElement>
   ) => {
     const selectedFile = event.target.files?.[0]
 
-    if (selectedFile) {
-      const allowedTypes = [
-        'application/pdf',
-        'image/jpeg',
-        'image/png',
-      ]
+    if (!selectedFile) return
 
-      if (!allowedTypes.includes(selectedFile.type)) {
-        alert('Please upload a PDF, JPG or PNG file.')
-        event.target.value = ''
-        return
-      }
+    const allowedTypes = [
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+    ]
 
-      if (selectedFile.size > 5 * 1024 * 1024) {
-        alert('File size must be less than 5MB.')
-        event.target.value = ''
-        return
-      }
-
-      setDocument(selectedFile)
+    if (!allowedTypes.includes(selectedFile.type)) {
+      alert('Please select a PDF, JPG, or PNG document.')
+      event.target.value = ''
+      setSelectedDocument(null)
+      return
     }
+
+    if (selectedFile.size > 5 * 1024 * 1024) {
+      alert('File size must not exceed 5MB.')
+      event.target.value = ''
+      setSelectedDocument(null)
+      return
+    }
+
+    setSelectedDocument(selectedFile)
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault()
 
-    // Frontend demonstration only.
-    // Firebase submission will be implemented in the future.
+    if (submitting) return
 
-    console.log('Seller application:', {
-      ...formData,
-      document: document?.name || null,
-    })
+    try {
+      setSubmitting(true)
 
-    setSubmitted(true)
+      // Check the currently signed-in Firebase user.
+      const currentUser = auth.currentUser
 
-    window.scrollTo({
-      top: 0,
-      behavior: 'smooth',
-    })
+      if (!currentUser) {
+        alert('Please log in before submitting your seller application.')
+        return
+      }
+
+      // Get the Firestore user profile.
+      const userRef = doc(db, 'users', currentUser.uid)
+      const userSnapshot = await getDoc(userRef)
+
+      let userProfile: Record<string, unknown>
+
+      // Create a customer profile only when it does not exist.
+      if (!userSnapshot.exists()) {
+        const customerProfile = {
+          uid: currentUser.uid,
+          fullName:
+            formData.ownerName.trim() ||
+            currentUser.displayName ||
+            'Customer',
+          email: currentUser.email || formData.email.trim(),
+          role: 'customer',
+          status: 'active',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }
+
+        await setDoc(userRef, customerProfile)
+
+        userProfile = {
+          ...customerProfile,
+        }
+
+        console.log('Customer Firestore profile created.')
+      } else {
+        userProfile = userSnapshot.data() as Record<string, unknown>
+      }
+
+      // Normalize role and status before checking permissions.
+      const role = String(userProfile.role ?? '')
+        .trim()
+        .toLowerCase()
+
+      const status = String(userProfile.status ?? '')
+        .trim()
+        .toLowerCase()
+
+      // Never automatically change an existing account's role.
+      if (role !== 'customer' || status !== 'active') {
+        alert(
+          `Your account cannot submit a seller application.\n\nCurrent role: ${role || 'Not set'}\nCurrent status: ${status || 'Not set'}\n\nPlease contact the admin team to check your account.`
+        )
+        return
+      }
+
+      // Check whether this customer has already applied.
+      const applicationRef = doc(
+        db,
+        'sellerApplications',
+        currentUser.uid
+      )
+
+      const applicationSnapshot = await getDoc(applicationRef)
+
+      if (applicationSnapshot.exists()) {
+        alert(
+          'You have already submitted a seller application. Please wait for the admin team to review it.'
+        )
+        return
+      }
+
+      // Upload the optional business document to Cloudinary.
+      let documentName = ''
+      let documentUrl = ''
+      let documentStoragePath = ''
+
+      if (selectedDocument) {
+        const uploadData = new FormData()
+
+        uploadData.append('file', selectedDocument)
+        uploadData.append(
+          'upload_preset',
+          'furniture_seller_documents'
+        )
+
+        const uploadResponse = await fetch(
+          'https://api.cloudinary.com/v1_1/ldo73lu3/auto/upload',
+          {
+            method: 'POST',
+            body: uploadData,
+          }
+        )
+
+        const uploadResult = await uploadResponse.json()
+
+        if (!uploadResponse.ok) {
+          throw new Error(
+            uploadResult.error?.message || 'Document upload failed.'
+          )
+        }
+
+        documentName = selectedDocument.name
+        documentUrl = uploadResult.secure_url
+        documentStoragePath = uploadResult.public_id
+      }
+
+      // Save the seller application to Firestore.
+      await setDoc(applicationRef, {
+        ownerUid: currentUser.uid,
+        ownerName: formData.ownerName.trim(),
+        businessName: formData.businessName.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        location: formData.location.trim(),
+        category: formData.category,
+        description: formData.description.trim(),
+
+        documentName,
+        documentUrl,
+        documentStoragePath,
+
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+
+      setSubmitted(true)
+
+      window.scrollTo({
+        top: 0,
+        behavior: 'smooth',
+      })
+    } catch (error) {
+      console.error('Seller application error:', error)
+
+      alert(
+        error instanceof Error
+          ? error.message
+          : 'Unable to submit your application. Please check your internet connection and try again.'
+      )
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   if (submitted) {
@@ -115,13 +266,12 @@ function SellerRegister() {
 
           <p>
             Thank you for your interest in becoming a Furniture Studio
-            seller. Your demonstration application has been submitted
-            successfully.
+            seller. Your application has been submitted successfully.
           </p>
 
           <p className="seller-success-small">
-            In the future, our admin team will review your application
-            and notify you about the approval process.
+            Our admin team will review your application and update
+            its status after the review process.
           </p>
 
           <Link to="/" className="seller-submit-button">
@@ -419,15 +569,11 @@ function SellerRegister() {
               <UploadCloud size={32} />
 
               <strong>
-                {document
-                  ? document.name
-                  : 'Upload your business documents'}
+                Upload your business documents
               </strong>
 
               <span>
-                {document
-                  ? 'Document selected successfully'
-                  : 'Click to browse files'}
+                Click to browse files
               </span>
 
               <small>Maximum file size: 5MB</small>
@@ -439,8 +585,12 @@ function SellerRegister() {
 
           {/* SUBMIT */}
 
-          <button type="submit" className="seller-submit-button">
-            Submit Application
+          <button
+            type="submit"
+            className="seller-submit-button"
+            disabled={submitting}
+          >
+            {submitting ? 'Submitting...' : 'Submit Application'}
             <ArrowRight size={19} />
           </button>
 
