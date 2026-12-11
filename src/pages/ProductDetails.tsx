@@ -1,7 +1,6 @@
 
-
 import { useCart } from '../context/CartContext'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   Heart,
@@ -16,24 +15,117 @@ import {
   Check,
 } from 'lucide-react'
 
+import {
+  doc,
+  getDoc,
+} from 'firebase/firestore'
+
+import { db } from '../config/firebase'
 import ProductCard from '../components/ProductCard/ProductCard'
-import { getProductById, allProducts } from '../data/categories'
+import {
+  getProductById,
+  allProducts,
+} from '../data/categories'
 import type { Product } from '../types'
 
 import './ProductDetails.css'
 
 function ProductDetails() {
   const { productId } = useParams()
- const navigate = useNavigate()
+  const navigate = useNavigate()
 
+  // CART CONTEXT
+  const { addToCart } = useCart()
 
-  const product = getProductById(Number(productId))
+  // CHECK LOCAL PRODUCT CATALOG
+  const staticProduct = getProductById(Number(productId))
 
+  // FIRESTORE SELLER PRODUCT STATE
+  const [sellerProduct, setSellerProduct] = useState<Product | null>(null)
+  const [loadingSellerProduct, setLoadingSellerProduct] = useState(
+    !staticProduct
+  )
+
+  // PRODUCT STATES
   const [quantity, setQuantity] = useState(1)
   const [isFavorite, setIsFavorite] = useState(false)
   const [selectedImage, setSelectedImage] = useState(0)
   const [cartMessage, setCartMessage] = useState('')
 
+  // LOAD SELLER PRODUCT FROM FIRESTORE
+  useEffect(() => {
+    let isMounted = true
+
+    const loadSellerProduct = async () => {
+      // Local products do not need a Firestore lookup.
+      if (!productId || staticProduct) {
+        setSellerProduct(null)
+        setLoadingSellerProduct(false)
+        return
+      }
+
+      setLoadingSellerProduct(true)
+      setSellerProduct(null)
+
+      try {
+        const productRef = doc(db, 'products', productId)
+        const productSnapshot = await getDoc(productRef)
+
+        if (!isMounted) return
+
+        if (
+          productSnapshot.exists() &&
+          productSnapshot.data().status === 'approved'
+        ) {
+          const data = productSnapshot.data()
+
+          const loadedProduct: Product = {
+            id: Number(data.id ?? productSnapshot.id),
+            name: String(data.name ?? ''),
+            category: String(data.category ?? ''),
+            subcategory: String(data.subcategory ?? ''),
+            price: Number(data.price ?? 0),
+            rating: Number(data.rating ?? 0),
+            reviews: Number(data.reviews ?? 0),
+            image: String(data.image ?? ''),
+            description: String(data.description ?? ''),
+            ...(data.badge
+              ? { badge: String(data.badge) }
+              : {}),
+            isFeatured: Boolean(data.isFeatured),
+            ...(data.sellerId
+              ? { sellerId: String(data.sellerId) }
+              : {}),
+          }
+
+          setSellerProduct(loadedProduct)
+        } else {
+          setSellerProduct(null)
+        }
+      } catch (error) {
+        console.error('Failed to load seller product:', error)
+
+        if (isMounted) {
+          setSellerProduct(null)
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingSellerProduct(false)
+        }
+      }
+    }
+
+    loadSellerProduct()
+
+    return () => {
+      isMounted = false
+    }
+  }, [productId, staticProduct])
+
+  // USE LOCAL PRODUCT OR FIRESTORE PRODUCT
+  const product = staticProduct ?? sellerProduct
+
+  // RELATED PRODUCTS
   const relatedProducts = useMemo(() => {
     if (!product) return []
 
@@ -46,6 +138,35 @@ function ProductDetails() {
       .slice(0, 4)
   }, [product])
 
+  // ADD PRODUCT TO CART
+  const handleAddToCart = (selectedProduct: Product) => {
+    addToCart(selectedProduct, quantity)
+
+    setCartMessage(
+      `${quantity} × ${selectedProduct.name} added to your cart!`
+    )
+
+    navigate('/cart')
+  }
+
+  // CHANGE QUANTITY
+  const handleQuantityChange = (amount: number) => {
+    setQuantity((current) => Math.max(1, current + amount))
+  }
+
+  // LOADING STATE
+  if (loadingSellerProduct && !product) {
+    return (
+      <main className="product-details-page">
+        <div className="product-not-found">
+          <h1>Loading Product...</h1>
+          <p>Please wait while we load the furniture details.</p>
+        </div>
+      </main>
+    )
+  }
+
+  // PRODUCT NOT FOUND
   if (!product) {
     return (
       <main className="product-details-page">
@@ -58,21 +179,6 @@ function ProductDetails() {
         </div>
       </main>
     )
-  }
-
- const { addToCart } = useCart()
-
-const handleAddToCart = (selectedProduct: Product) => {
-  addToCart(selectedProduct, quantity)
-
-  setCartMessage(
-    `${quantity} × ${selectedProduct.name} added to your cart!`
-  )
-
-  navigate('/cart')
-}
-  const handleQuantityChange = (amount: number) => {
-    setQuantity((current) => Math.max(1, current + amount))
   }
 
   return (

@@ -1,4 +1,3 @@
-
 import {
   useState,
   useEffect,
@@ -40,7 +39,6 @@ import {
   Star,
   CheckCircle2,
   ImagePlus,
-  Pencil,
   Save,
   MapPin,
   Mail,
@@ -76,10 +74,12 @@ type OrderStatus = 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled'
 
 interface SellerOrder {
   id: string
+  orderNumber: string
   customer: string
   product: string
   date: string
   amount: number
+  quantity?: number
   status: OrderStatus
 }
 
@@ -127,42 +127,6 @@ const weeklySales = [
   { day: 'Fri', value: 58 },
   { day: 'Sat', value: 95 },
   { day: 'Sun', value: 72 },
-]
-
-// SAMPLE ORDERS
-const initialOrders: SellerOrder[] = [
-  {
-    id: '#FS-2041',
-    customer: 'Abebe Kebede',
-    product: 'Modern Lounge Chair',
-    date: 'Today, 09:30 AM',
-    amount: 8500,
-    status: 'Processing',
-  },
-  {
-    id: '#FS-2040',
-    customer: 'Sara Alemu',
-    product: 'Oak Dining Table',
-    date: 'Yesterday',
-    amount: 18500,
-    status: 'Shipped',
-  },
-  {
-    id: '#FS-2039',
-    customer: 'Dawit Tadesse',
-    product: 'Luxury Table Lamp',
-    date: 'Nov 18, 2026',
-    amount: 3200,
-    status: 'Delivered',
-  },
-  {
-    id: '#FS-2038',
-    customer: 'Mekdes Haile',
-    product: 'Minimalist Bookshelf',
-    date: 'Nov 17, 2026',
-    amount: 7200,
-    status: 'Delivered',
-  },
 ]
 
 const initialFormData: ProductFormData = {
@@ -228,7 +192,6 @@ function SellerDashboard() {
   const [, setLoadingProducts] = useState(true)
   const [, setProductsError] = useState('')
 
- 
   // LOAD SELLER PRODUCTS FROM FIRESTORE
   useEffect(() => {
     let isMounted = true
@@ -312,7 +275,6 @@ function SellerDashboard() {
     }
   }, [])
 
-
   // PRODUCT FORM
   const [formData, setFormData] =
     useState<ProductFormData>(initialFormData)
@@ -323,9 +285,89 @@ function SellerDashboard() {
   const [savingProduct, setSavingProduct] = useState(false)
 
   // ORDERS
-  const [orders, setOrders] = useState<SellerOrder[]>(initialOrders)
+  const [orders, setOrders] = useState<SellerOrder[]>([])
+  const [loadingOrders, setLoadingOrders] = useState(true)
+  const [ordersError, setOrdersError] = useState('')
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null)
   const [orderStatusFilter, setOrderStatusFilter] = useState('All')
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
+
+  // LOAD SELLER ORDERS FROM FIRESTORE
+  useEffect(() => {
+    let isMounted = true
+
+    const loadSellerOrders = async () => {
+      const currentUser = auth.currentUser
+
+      if (!currentUser) {
+        setOrdersError('Please sign in again to load your orders.')
+        setLoadingOrders(false)
+        return
+      }
+
+      try {
+        setLoadingOrders(true)
+        setOrdersError('')
+
+        const ordersQuery = query(
+          collection(db, 'sellerOrders'),
+          where('sellerId', '==', currentUser.uid)
+        )
+
+        const snapshot = await getDocs(ordersQuery)
+
+        const loadedOrders: SellerOrder[] = snapshot.docs.map((item) => {
+          const data = item.data()
+
+          const validStatuses: OrderStatus[] = [
+            'Processing',
+            'Shipped',
+            'Delivered',
+            'Cancelled',
+          ]
+
+          const status = validStatuses.includes(data.status)
+            ? (data.status as OrderStatus)
+            : 'Processing'
+
+          const createdAt = data.createdAt?.toDate?.()
+
+          return {
+            id: item.id,
+            orderNumber: String(data.orderId ?? item.id),
+            customer: String(data.customer ?? 'Customer'),
+            product: String(data.product ?? 'Product'),
+            date: createdAt
+              ? createdAt.toLocaleDateString()
+              : String(data.date ?? ''),
+            amount: Number(data.amount ?? 0),
+            quantity: Number(data.quantity ?? 1),
+            status,
+          }
+        })
+
+        if (isMounted) {
+          setOrders(loadedOrders)
+        }
+      } catch (error) {
+        console.error('Failed to load seller orders:', error)
+
+        if (isMounted) {
+          setOrdersError('Unable to load your orders. Please try again.')
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingOrders(false)
+        }
+      }
+    }
+
+    void loadSellerOrders()
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   // STORE SETTINGS
   const [storeForm, setStoreForm] = useState<StoreForm>(initialStoreForm)
@@ -418,6 +460,8 @@ function SellerDashboard() {
     setFormSuccess('')
     setStoreSaved(false)
     setSelectedOrderId(null)
+    setEditingStockId(null)
+    setStockInput('')
   }
 
   // LOGOUT
@@ -717,17 +761,44 @@ function SellerDashboard() {
   })
 
   // UPDATE ORDER
-  const handleOrderStatusChange = (
+  const handleOrderStatusChange = async (
     orderId: string,
     newStatus: OrderStatus
   ) => {
-    setOrders((current) =>
-      current.map((order) =>
-        order.id === orderId
-          ? { ...order, status: newStatus }
-          : order
+    const currentUser = auth.currentUser
+
+    if (!currentUser) {
+      setOrdersError('Please sign in again to update this order.')
+      return
+    }
+
+    try {
+      setUpdatingOrderId(orderId)
+      setOrdersError('')
+
+      await updateDoc(doc(db, 'sellerOrders', orderId), {
+        status: newStatus,
+        updatedAt: serverTimestamp(),
+      })
+
+      setOrders((currentOrders) =>
+        currentOrders.map((order) =>
+          order.id === orderId
+            ? { ...order, status: newStatus }
+            : order
+        )
       )
-    )
+    } catch (error) {
+      console.error('Failed to update seller order:', error)
+
+      setOrdersError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to update order status. Please try again.'
+      )
+    } finally {
+      setUpdatingOrderId(null)
+    }
   }
 
   // INVENTORY
@@ -740,7 +811,6 @@ function SellerDashboard() {
     (product) => (inventoryStocks[product.id] ?? 0) <= 5
   )
 
-  
   const handleStockSave = async (productId: number) => {
     const quantity = Number(stockInput)
 
@@ -794,7 +864,6 @@ function SellerDashboard() {
       )
     }
   }
-
 
   // SALES CALCULATIONS
   const totalWeeklySales = weeklySales.reduce(
@@ -895,7 +964,6 @@ function SellerDashboard() {
       className="seller-dashboard"
       data-theme={isDarkMode ? 'dark' : 'light'}
     >
-
       {sidebarOpen && (
         <button
           className="seller-sidebar-overlay"
@@ -994,7 +1062,6 @@ function SellerDashboard() {
 
       {/* MAIN AREA */}
       <section className="seller-main">
-
         {/* TOPBAR */}
         <header className="seller-topbar">
           <div className="seller-topbar-left">
@@ -1059,7 +1126,6 @@ function SellerDashboard() {
 
         {/* PAGE CONTENT */}
         <div className="seller-content">
-
           {/* DASHBOARD */}
           {activePage === 'Dashboard' && (
             <>
@@ -1173,9 +1239,25 @@ function SellerDashboard() {
                       </tr>
                     </thead>
                     <tbody>
-                      {orders.slice(0, 4).map((order) => (
+                      {loadingOrders && (
+                        <tr>
+                          <td colSpan={6} className="seller-empty-table">
+                            Loading your orders...
+                          </td>
+                        </tr>
+                      )}
+
+                      {!loadingOrders && ordersError && (
+                        <tr>
+                          <td colSpan={6} className="seller-empty-table">
+                            {ordersError}
+                          </td>
+                        </tr>
+                      )}
+
+                      {!loadingOrders && !ordersError && orders.slice(0, 5).map((order) => (
                         <tr key={order.id}>
-                          <td className="seller-order-id">{order.id}</td>
+                          <td className="seller-order-id">{order.orderNumber}</td>
                           <td>{order.customer}</td>
                           <td>{order.product}</td>
                           <td className="seller-order-date">{order.date}</td>
@@ -1190,6 +1272,14 @@ function SellerDashboard() {
                           </td>
                         </tr>
                       ))}
+
+                      {!loadingOrders && !ordersError && orders.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="seller-empty-table">
+                            No orders available yet.
+                          </td>
+                        </tr>
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -1582,6 +1672,121 @@ function SellerDashboard() {
             </section>
           )}
 
+          {/* INVENTORY */}
+          {activePage === 'Inventory' && (
+            <section className="seller-my-products-page">
+              <div className="seller-product-page-heading">
+                <div>
+                  <span className="seller-eyebrow">STOCK MANAGEMENT</span>
+                  <h2>Inventory</h2>
+                  <p>Track stock levels and restock your furniture products.</p>
+                </div>
+
+                <div className="seller-products-summary">
+                  <div>
+                    <Warehouse size={21} />
+                    <div>
+                      <span>Total Stock Units</span>
+                      <strong>{totalStock}</strong>
+                    </div>
+                  </div>
+                  <div>
+                    <AlertTriangle size={21} />
+                    <div>
+                      <span>Low Stock Items (&le; 5)</span>
+                      <strong>{lowStockProducts.length}</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="seller-panel seller-orders-panel">
+                <div className="seller-table-wrapper">
+                  <table className="seller-orders-table">
+                    <thead>
+                      <tr>
+                        <th>PRODUCT</th>
+                        <th>CATEGORY</th>
+                        <th>PRICE</th>
+                        <th>STOCK</th>
+                        <th>ACTION</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {products.map((product) => {
+                        const currentStock = inventoryStocks[product.id] ?? 0
+                        const isEditing = editingStockId === product.id
+
+                        return (
+                          <tr key={product.id}>
+                            <td>{product.name}</td>
+                            <td>{product.category}</td>
+                            <td className="seller-order-amount">
+                              {formatPrice(product.price)}
+                            </td>
+                            <td>
+                              {isEditing ? (
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  value={stockInput}
+                                  onChange={(event) => setStockInput(event.target.value)}
+                                  aria-label={`Stock quantity for ${product.name}`}
+                                />
+                              ) : (
+                                <strong>{currentStock}</strong>
+                              )}
+                            </td>
+                            <td>
+                              {isEditing ? (
+                                <div className="seller-product-actions">
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleStockSave(product.id)}
+                                  >
+                                    Save
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingStockId(null)
+                                      setStockInput('')
+                                    }}
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingStockId(product.id)
+                                    setStockInput(String(currentStock))
+                                  }}
+                                >
+                                  Update Stock
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })}
+
+                      {products.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="seller-empty-table">
+                            No products available for inventory tracking.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* MY ORDERS */}
           {activePage === 'My Orders' && (
             <section className="seller-my-orders-page">
@@ -1604,7 +1809,9 @@ function SellerDashboard() {
                 {(['Processing', 'Shipped', 'Delivered', 'Cancelled'] as OrderStatus[]).map((status) => (
                   <article key={status}>
                     <span>{status}</span>
-                    <strong>{orders.filter((order) => order.status === status).length}</strong>
+                    <strong>
+                      {orders.filter((order) => order.status === status).length}
+                    </strong>
                     {status === 'Processing' && <Clock3 size={20} />}
                     {status === 'Shipped' && <ShoppingBag size={20} />}
                     {status === 'Delivered' && <CheckCircle2 size={20} />}
@@ -1618,6 +1825,7 @@ function SellerDashboard() {
                   <h3>All Orders</h3>
                   <p>Search and manage your customer orders.</p>
                 </div>
+
                 <select
                   value={orderStatusFilter}
                   onChange={(event) => setOrderStatusFilter(event.target.value)}
@@ -1645,20 +1853,48 @@ function SellerDashboard() {
                         <th>ACTION</th>
                       </tr>
                     </thead>
+
                     <tbody>
-                      {filteredOrders.map((order) => (
+                      {loadingOrders && (
+                        <tr>
+                          <td colSpan={7} className="seller-empty-table">
+                            Loading your orders...
+                          </td>
+                        </tr>
+                      )}
+
+                      {!loadingOrders && ordersError && (
+                        <tr>
+                          <td colSpan={7} className="seller-empty-table">
+                            {ordersError}
+                          </td>
+                        </tr>
+                      )}
+
+                      {!loadingOrders && !ordersError && filteredOrders.map((order) => (
                         <tr key={order.id}>
-                          <td className="seller-order-id">{order.id}</td>
+                          <td className="seller-order-id">
+                            {order.orderNumber}
+                          </td>
+
                           <td>{order.customer}</td>
                           <td>{order.product}</td>
-                          <td className="seller-order-date">{order.date}</td>
-                          <td className="seller-order-amount">{formatPrice(order.amount)}</td>
+
+                          <td className="seller-order-date">
+                            {order.date}
+                          </td>
+
+                          <td className="seller-order-amount">
+                            {formatPrice(order.amount)}
+                          </td>
+
                           <td>
                             <span className={`seller-order-status status-${order.status.toLowerCase()}`}>
                               <span />
                               {order.status}
                             </span>
                           </td>
+
                           <td>
                             <button
                               type="button"
@@ -1673,7 +1909,8 @@ function SellerDashboard() {
                           </td>
                         </tr>
                       ))}
-                      {filteredOrders.length === 0 && (
+
+                      {!loadingOrders && !ordersError && filteredOrders.length === 0 && (
                         <tr>
                           <td colSpan={7} className="seller-empty-table">
                             No matching orders found.
@@ -1689,15 +1926,19 @@ function SellerDashboard() {
                 const selectedOrder = orders.find(
                   (order) => order.id === selectedOrderId
                 )
+
                 if (!selectedOrder) return null
 
                 return (
                   <article className="seller-order-details">
                     <div className="seller-order-details-heading">
                       <div>
-                        <span className="seller-panel-eyebrow">ORDER INFORMATION</span>
-                        <h3>{selectedOrder.id}</h3>
+                        <span className="seller-panel-eyebrow">
+                          ORDER INFORMATION
+                        </span>
+                        <h3>{selectedOrder.orderNumber}</h3>
                       </div>
+
                       <button
                         type="button"
                         onClick={() => setSelectedOrderId(null)}
@@ -1708,187 +1949,65 @@ function SellerDashboard() {
                     </div>
 
                     <div className="seller-order-details-grid">
-                      <div><span>Customer</span><strong>{selectedOrder.customer}</strong></div>
-                      <div><span>Product</span><strong>{selectedOrder.product}</strong></div>
-                      <div><span>Order Date</span><strong>{selectedOrder.date}</strong></div>
-                      <div><span>Order Amount</span><strong>{formatPrice(selectedOrder.amount)}</strong></div>
+                      <div>
+                        <span>Customer</span>
+                        <strong>{selectedOrder.customer}</strong>
+                      </div>
+
+                      <div>
+                        <span>Product</span>
+                        <strong>{selectedOrder.product}</strong>
+                      </div>
+
+                      <div>
+                        <span>Order Date</span>
+                        <strong>{selectedOrder.date}</strong>
+                      </div>
+
+                      <div>
+                        <span>Order Amount</span>
+                        <strong>{formatPrice(selectedOrder.amount)}</strong>
+                      </div>
+
+                      <div>
+                        <span>Quantity</span>
+                        <strong>{selectedOrder.quantity ?? 1}</strong>
+                      </div>
                     </div>
 
                     <div className="seller-order-status-control">
-                      <label htmlFor="order-status">Update Order Status</label>
+                      <label htmlFor="order-status">
+                        Update Order Status
+                      </label>
+
                       <select
                         id="order-status"
                         value={selectedOrder.status}
-                        onChange={(event) => handleOrderStatusChange(
-                          selectedOrder.id,
-                          event.target.value as OrderStatus
-                        )}
+                        disabled={updatingOrderId === selectedOrder.id}
+                        onChange={(event) => {
+                          void handleOrderStatusChange(
+                            selectedOrder.id,
+                            event.target.value as OrderStatus
+                          )
+                        }}
                       >
                         <option value="Processing">Processing</option>
                         <option value="Shipped">Shipped</option>
                         <option value="Delivered">Delivered</option>
                         <option value="Cancelled">Cancelled</option>
                       </select>
+
+                      {updatingOrderId === selectedOrder.id && (
+                        <span>Saving order status...</span>
+                      )}
                     </div>
+
+                    {ordersError && (
+                      <p role="alert">{ordersError}</p>
+                    )}
                   </article>
                 )
               })()}
-            </section>
-          )}
-
-          {/* INVENTORY */}
-          {activePage === 'Inventory' && (
-            <section className="seller-inventory-page">
-              <div className="seller-product-page-heading">
-                <div>
-                  <span className="seller-eyebrow">STOCK MANAGEMENT</span>
-                  <h2>Inventory Management</h2>
-                  <p>Monitor your product quantities and identify items that need restocking.</p>
-                </div>
-                <button
-                  className="seller-add-product-button"
-                  type="button"
-                  onClick={() => handleNavigation('Add New Product')}
-                >
-                  <PlusCircle size={18} />
-                  Add Product
-                </button>
-              </div>
-
-              <div className="seller-order-summary-grid">
-                <article>
-                  <span>Total Products</span>
-                  <strong>{products.length}</strong>
-                  <Package size={20} />
-                </article>
-                <article>
-                  <span>Total Stock Units</span>
-                  <strong>{totalStock}</strong>
-                  <Warehouse size={20} />
-                </article>
-                <article>
-                  <span>Low Stock Items</span>
-                  <strong>{lowStockProducts.length}</strong>
-                  <AlertTriangle size={20} />
-                </article>
-                <article>
-                  <span>Out of Stock</span>
-                  <strong>{products.filter((product) => (inventoryStocks[product.id] ?? 0) === 0).length}</strong>
-                  <X size={20} />
-                </article>
-              </div>
-
-              <div className="seller-demo-notice">
-                <span className="seller-demo-dot" />
-              Stock quantities are saved to your Firebase inventory.
-              </div>
-
-              <div className="seller-orders-toolbar">
-                <div>
-                  <h3>Product Stock</h3>
-                  <p>Update the available quantity for each product.</p>
-                </div>
-                <span>{products.length} products</span>
-              </div>
-
-              {products.length === 0 ? (
-                <div className="seller-products-empty">
-                  <div><Warehouse size={36} /></div>
-                  <h3>No inventory products yet</h3>
-                  <p>Add products first. They will automatically appear here for stock management.</p>
-                  <button
-                    type="button"
-                    onClick={() => handleNavigation('Add New Product')}
-                  >
-                    <PlusCircle size={18} />
-                    Add Your First Product
-                  </button>
-                </div>
-              ) : (
-                <div className="seller-panel seller-orders-panel">
-                  <div className="seller-table-wrapper">
-                    <table className="seller-orders-table">
-                      <thead>
-                        <tr>
-                          <th>PRODUCT</th>
-                          <th>CATEGORY</th>
-                          <th>PRICE</th>
-                          <th>AVAILABLE STOCK</th>
-                          <th>STOCK STATUS</th>
-                          <th>ACTION</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {products.map((product) => {
-                          const quantity = inventoryStocks[product.id] ?? 0
-                          const status = quantity === 0
-                            ? 'Out of Stock'
-                            : quantity <= 5
-                              ? 'Low Stock'
-                              : 'In Stock'
-
-                          return (
-                            <tr key={product.id}>
-                              <td>
-                                <div className="seller-inventory-product">
-                                  <img src={product.image} alt={product.name} />
-                                  <strong>{product.name}</strong>
-                                </div>
-                              </td>
-                              <td>{product.category}</td>
-                              <td className="seller-order-amount">{formatPrice(product.price)}</td>
-                              <td>
-                                {editingStockId === product.id ? (
-                                  <input
-                                    className="seller-stock-input"
-                                    type="number"
-                                    min="0"
-                                    step="1"
-                                    value={stockInput}
-                                    onChange={(event) => setStockInput(event.target.value)}
-                                    aria-label={`Stock quantity for ${product.name}`}
-                                  />
-                                ) : (
-                                  <strong>{quantity}</strong>
-                                )}
-                              </td>
-                              <td>
-                                <span className={`seller-stock-status ${status === 'In Stock' ? 'stock-good' : status === 'Low Stock' ? 'stock-low' : 'stock-empty'}`}>
-                                  {status}
-                                </span>
-                              </td>
-                              <td>
-                                {editingStockId === product.id ? (
-                                  <button
-                                    className="seller-order-view-button"
-                                    type="button"
-                                    onClick={() => handleStockSave(product.id)}
-                                  >
-                                    <Save size={15} />
-                                    Save
-                                  </button>
-                                ) : (
-                                  <button
-                                    className="seller-order-view-button"
-                                    type="button"
-                                    onClick={() => {
-                                      setEditingStockId(product.id)
-                                      setStockInput(String(quantity))
-                                    }}
-                                  >
-                                    <Pencil size={15} />
-                                    Update
-                                  </button>
-                                )}
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
             </section>
           )}
 

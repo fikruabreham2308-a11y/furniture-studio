@@ -11,7 +11,16 @@ import {
   Truck,
 } from 'lucide-react'
 
+import {
+  collection,
+  doc,
+  serverTimestamp,
+  writeBatch,
+} from 'firebase/firestore'
+
 import { useCart } from '../context/CartContext'
+import { useAuth } from '../context/AuthContext'
+import { db } from '../config/firebase'
 
 import './Checkout.css'
 
@@ -30,7 +39,14 @@ interface CheckoutForm {
 }
 
 function Checkout() {
-  const { cartItems, subtotal, totalItems, clearCart } = useCart()
+  const {
+    cartItems,
+    subtotal,
+    totalItems,
+    clearCart,
+  } = useCart()
+
+  const { firebaseUser, profile } = useAuth()
 
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>('cash')
@@ -49,11 +65,13 @@ function Checkout() {
 
   const [orderNumber, setOrderNumber] = useState('')
   const [saveError, setSaveError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // Delivery fee demonstration
+  // DELIVERY FEE
   const deliveryFee = 500
   const total = subtotal + deliveryFee
 
+  // FORMAT PRICE
   const formatPrice = (price: number) =>
     `ETB ${price.toLocaleString('en-US')}`
 
@@ -69,116 +87,204 @@ function Checkout() {
     }))
   }
 
-  // PLACE ORDER AND SAVE TO LOCAL STORAGE
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  // PLACE ORDER AND SAVE TO FIRESTORE
+  const handleSubmit = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault()
 
-    if (cartItems.length === 0) return
+    if (cartItems.length === 0 || isSubmitting) {
+      return
+    }
 
     setSaveError('')
 
-    const newOrderNumber =
-      `FS-${Date.now().toString().slice(-8)}`
-
-    // COMPLETE DELIVERY ADDRESS
-    const deliveryAddress = [
-      form.region,
-      form.city,
-      form.subCity,
-      form.street,
-      form.landmark,
-    ]
-      .filter(Boolean)
-      .join(', ')
-
-    // CREATE COMPLETE ORDER OBJECT
-    const newOrder = {
-      id: newOrderNumber,
-
-      date: new Date().toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      }),
-
-      createdAt: new Date().toISOString(),
-
-      status: 'Processing',
-
-      subtotal,
-      deliveryFee,
-      total,
-
-      payment:
-        paymentMethod === 'cash'
-          ? 'Cash on Delivery'
-          : 'Online Payment (not yet activated)',
-
-      paymentStatus:
-        paymentMethod === 'cash'
-          ? 'Pending'
-          : 'Not Processed',
-
-      customerName: form.fullName,
-      customerEmail: form.email,
-      customerPhone: form.phone,
-
-      address: deliveryAddress,
-      deliveryInstructions: form.instructions,
-
-      items: cartItems.map(({ product, quantity }) => ({
-        id: product.id,
-        name: product.name,
-        image: product.image,
-        category: product.category,
-        price: product.price,
-        quantity,
-        itemTotal: product.price * quantity,
-      })),
+    // VERIFY CUSTOMER ACCOUNT
+    if (
+      !firebaseUser ||
+      !profile ||
+      profile.role !== 'customer' ||
+      profile.status?.toLowerCase() !== 'active'
+    ) {
+      setSaveError(
+        'Your customer account could not be verified. Please log in again.'
+      )
+      return
     }
 
+    setIsSubmitting(true)
+
     try {
-      // GET EXISTING ORDERS
-      const savedOrders = localStorage.getItem(
-        'furniture-studio-orders'
+      // GENERATE ORDER REFERENCE
+      const newOrderNumber =
+        `FS-${Date.now().toString().slice(-8)}`
+
+      // COMPLETE DELIVERY ADDRESS
+      const deliveryAddress = [
+        form.region,
+        form.city,
+        form.subCity,
+        form.street,
+        form.landmark,
+      ]
+        .filter(Boolean)
+        .join(', ')
+
+      // PREPARE ORDER ITEMS
+      const orderItems = cartItems.map(
+        ({ product, quantity }) => ({
+          id: product.id,
+          name: product.name,
+          image: product.image,
+          category: product.category,
+          price: product.price,
+          quantity,
+          itemTotal: product.price * quantity,
+        })
       )
 
-      const existingOrders = savedOrders
-        ? JSON.parse(savedOrders)
-        : []
+      // CREATE FIRESTORE BATCH
+      const batch = writeBatch(db)
 
-      if (!Array.isArray(existingOrders)) {
-        throw new Error('Saved orders data is invalid.')
+      // =====================================
+      // 1. MAIN CUSTOMER ORDER
+      // =====================================
+
+      const orderRef = doc(
+        db,
+        'orders',
+        newOrderNumber
+      )
+
+      batch.set(orderRef, {
+        id: newOrderNumber,
+
+        customerId: firebaseUser.uid,
+
+        customerName: form.fullName,
+        customerEmail: form.email,
+        customerPhone: form.phone,
+
+        address: deliveryAddress,
+        deliveryInstructions: form.instructions,
+
+        items: orderItems,
+
+        subtotal,
+        deliveryFee,
+        total,
+
+        payment:
+          paymentMethod === 'cash'
+            ? 'Cash on Delivery'
+            : 'Online Payment (not yet activated)',
+
+        paymentStatus:
+          paymentMethod === 'cash'
+            ? 'Pending'
+            : 'Not Processed',
+
+        status: 'Processing',
+
+        date: new Date().toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        }),
+
+        createdAt: serverTimestamp(),
+      })
+
+      // =====================================
+      // 2. INDIVIDUAL SELLER ORDERS
+      // =====================================
+
+      for (const item of cartItems) {
+        const { product, quantity } = item
+
+        // Skip products that do not belong to a seller.
+        if (
+          !product.sellerId ||
+          product.sellerId.trim() === ''
+        ) {
+          continue
+        }
+
+        const sellerOrderRef = doc(
+          collection(db, 'sellerOrders')
+        )
+
+        batch.set(sellerOrderRef, {
+          orderId: newOrderNumber,
+
+          customerId: firebaseUser.uid,
+          sellerId: product.sellerId,
+          productId: String(product.id),
+
+          customer: form.fullName,
+          customerEmail: form.email,
+          customerPhone: form.phone,
+
+          address: deliveryAddress,
+
+          product: product.name,
+          image: product.image,
+
+          date: new Date().toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+          }),
+
+          amount: product.price * quantity,
+          quantity,
+
+          status: 'Processing',
+
+          createdAt: serverTimestamp(),
+        })
       }
 
-      // ADD NEW ORDER TO EXISTING ORDERS
-      const updatedOrders = [
-        newOrder,
-        ...existingOrders,
-      ]
+      // =====================================
+      // 3. SAVE ALL DOCUMENTS TO FIRESTORE
+      // =====================================
 
-      // SAVE ALL ORDERS
-      localStorage.setItem(
-        'furniture-studio-orders',
-        JSON.stringify(updatedOrders)
-      )
+      await batch.commit()
 
-      // SHOW SUCCESS SCREEN
+      // SHOW SUCCESS ONLY AFTER FIRESTORE SAVES
       setOrderNumber(newOrderNumber)
 
       // CLEAR CART AFTER SUCCESSFUL SAVE
       clearCart()
 
     } catch (error) {
-      console.error('Order saving failed:', error)
-
-      setSaveError(
-        'Unable to save your order. Please try again.'
+      console.error(
+        'Firestore order saving failed:',
+        error
       )
+
+      if (
+        error instanceof Error &&
+        error.message.includes('permission-denied')
+      ) {
+        setSaveError(
+          'Firestore permission denied. Please check your Firestore security rules.'
+        )
+      } else {
+        setSaveError(
+          'Unable to save your order. Please check your connection and try again.'
+        )
+      }
+
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
+  // =====================================
   // ORDER SUCCESS SCREEN
+  // =====================================
+
   if (orderNumber) {
     return (
       <main className="checkout-page">
@@ -215,7 +321,7 @@ function Checkout() {
           </div>
 
           <p className="checkout-demo-note">
-            Your order has been saved in this browser.
+            Your order has been saved to your Furniture Studio account.
             No online payment has been processed.
           </p>
 
@@ -241,7 +347,10 @@ function Checkout() {
     )
   }
 
+  // =====================================
   // EMPTY CART SCREEN
+  // =====================================
+
   if (cartItems.length === 0) {
     return (
       <main className="checkout-page">
@@ -265,6 +374,10 @@ function Checkout() {
       </main>
     )
   }
+
+  // =====================================
+  // CHECKOUT PAGE
+  // =====================================
 
   return (
     <main className="checkout-page">
@@ -685,8 +798,9 @@ function Checkout() {
             <button
               type="submit"
               className="checkout-place-order"
+              disabled={isSubmitting}
             >
-              Place Order
+              {isSubmitting ? 'Saving Order...' : 'Place Order'}
               <ArrowRight size={19} />
             </button>
 

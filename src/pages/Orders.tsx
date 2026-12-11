@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Package,
@@ -14,6 +14,16 @@ import {
   Eye,
   Search,
 } from 'lucide-react'
+
+import {
+  collection,
+  getDocs,
+  query,
+  where,
+} from 'firebase/firestore'
+
+import { db } from '../config/firebase'
+import { useAuth } from '../context/AuthContext'
 
 import './Orders.css'
 
@@ -41,7 +51,7 @@ interface OrderItem {
 interface Order {
   id: string
   date: string
-  createdAt?: string
+  createdAt?: unknown
   status: OrderStatus
   subtotal?: number
   deliveryFee?: number
@@ -57,74 +67,83 @@ interface Order {
 }
 
 // ========================================
-// LOCAL STORAGE
+// ORDER STATUS VALIDATION
 // ========================================
 
-const ORDERS_STORAGE_KEY = 'furniture-studio-orders'
+const validStatuses: OrderStatus[] = [
+  'Delivered',
+  'Processing',
+  'Shipped',
+  'Pending',
+  'Cancelled',
+]
 
-function readOrders(): Order[] {
-  try {
-    const savedOrders = localStorage.getItem(ORDERS_STORAGE_KEY)
+function getValidStatus(status: unknown): OrderStatus {
+  return validStatuses.includes(status as OrderStatus)
+    ? (status as OrderStatus)
+    : 'Processing'
+}
 
-    if (!savedOrders) {
-      return []
-    }
+// ========================================
+// FIRESTORE ORDER CONVERSION
+// ========================================
 
-    const parsedOrders: unknown = JSON.parse(savedOrders)
+function convertFirestoreOrder(
+  documentId: string,
+  data: Record<string, any>
+): Order {
+  const items: OrderItem[] = Array.isArray(data.items)
+    ? data.items.map((item: any, index: number) => ({
+        id: Number(item.id) || index,
+        name: item.name || 'Furniture Product',
+        image: item.image || '',
+        category: item.category || '',
+        quantity: Number(item.quantity) || 1,
+        price: Number(item.price) || 0,
+        itemTotal:
+          Number(item.itemTotal) ||
+          Number(item.price) * Number(item.quantity),
+      }))
+    : []
 
-    if (!Array.isArray(parsedOrders)) {
-      return []
-    }
-
-    return parsedOrders.map((order: any): Order => {
-      const validStatuses: OrderStatus[] = [
-        'Delivered',
-        'Processing',
-        'Shipped',
-        'Pending',
-        'Cancelled',
-      ]
-
-      const status: OrderStatus = validStatuses.includes(order.status)
-        ? order.status
-        : 'Processing'
-
-      const items: OrderItem[] = Array.isArray(order.items)
-        ? order.items.map((item: any) => ({
-            id: Number(item.id) || 0,
-            name: item.name || 'Furniture Product',
-            image: item.image || '',
-            category: item.category || '',
-            quantity: Number(item.quantity) || 1,
-            price: Number(item.price) || 0,
-            itemTotal:
-              Number(item.itemTotal) ||
-              Number(item.price) * Number(item.quantity),
-          }))
-        : []
-
-      return {
-        id: String(order.id || 'Unknown Order'),
-        date: order.date || 'Date unavailable',
-        createdAt: order.createdAt || '',
-        status,
-        subtotal: Number(order.subtotal) || 0,
-        deliveryFee: Number(order.deliveryFee) || 0,
-        total: Number(order.total) || 0,
-        payment: order.payment || 'Not specified',
-        paymentStatus: order.paymentStatus || 'Pending',
-        customerName: order.customerName || '',
-        customerEmail: order.customerEmail || '',
-        customerPhone: order.customerPhone || '',
-        address: order.address || 'Address not provided',
-        deliveryInstructions: order.deliveryInstructions || '',
-        items,
-      }
-    })
-  } catch (error) {
-    console.error('Unable to load customer orders:', error)
-    return []
+  return {
+    id: String(data.id || documentId),
+    date: data.date || 'Date unavailable',
+    createdAt: data.createdAt,
+    status: getValidStatus(data.status),
+    subtotal: Number(data.subtotal) || 0,
+    deliveryFee: Number(data.deliveryFee) || 0,
+    total: Number(data.total) || 0,
+    payment: data.payment || 'Not specified',
+    paymentStatus: data.paymentStatus || 'Pending',
+    customerName: data.customerName || '',
+    customerEmail: data.customerEmail || '',
+    customerPhone: data.customerPhone || '',
+    address: data.address || 'Address not provided',
+    deliveryInstructions: data.deliveryInstructions || '',
+    items,
   }
+}
+
+// ========================================
+// ORDER SORTING
+// ========================================
+
+function getOrderTime(createdAt: unknown): number {
+  if (
+    createdAt &&
+    typeof createdAt === 'object' &&
+    'toMillis' in createdAt &&
+    typeof createdAt.toMillis === 'function'
+  ) {
+    return createdAt.toMillis()
+  }
+
+  if (typeof createdAt === 'string') {
+    return Date.parse(createdAt) || 0
+  }
+
+  return 0
 }
 
 // ========================================
@@ -151,7 +170,11 @@ function formatPrice(price: number) {
 // ========================================
 
 function Orders() {
-  const [orders] = useState<Order[]>(readOrders)
+  const { firebaseUser } = useAuth()
+
+  const [orders, setOrders] = useState<Order[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   const [activeFilter, setActiveFilter] =
     useState<Filter>('All Orders')
@@ -160,6 +183,76 @@ function Orders() {
 
   const [selectedOrder, setSelectedOrder] =
     useState<Order | null>(null)
+
+  // ========================================
+  // LOAD CUSTOMER ORDERS FROM FIRESTORE
+  // ========================================
+
+  useEffect(() => {
+    let isMounted = true
+
+    const loadOrders = async () => {
+      if (!firebaseUser) {
+        if (isMounted) {
+          setOrders([])
+          setLoading(false)
+        }
+
+        return
+      }
+
+      try {
+        setLoading(true)
+        setLoadError('')
+
+        const ordersQuery = query(
+          collection(db, 'orders'),
+          where('customerId', '==', firebaseUser.uid)
+        )
+
+        const snapshot = await getDocs(ordersQuery)
+
+        const customerOrders: Order[] = snapshot.docs.map(
+          (orderDocument) =>
+            convertFirestoreOrder(
+              orderDocument.id,
+              orderDocument.data()
+            )
+        )
+
+        customerOrders.sort(
+          (a, b) =>
+            getOrderTime(b.createdAt) -
+            getOrderTime(a.createdAt)
+        )
+
+        if (isMounted) {
+          setOrders(customerOrders)
+        }
+      } catch (error) {
+        console.error(
+          'Unable to load customer orders from Firestore:',
+          error
+        )
+
+        if (isMounted) {
+          setLoadError(
+            'Unable to load your orders. Please check your internet connection and try again.'
+          )
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false)
+        }
+      }
+    }
+
+    loadOrders()
+
+    return () => {
+      isMounted = false
+    }
+  }, [firebaseUser])
 
   // ========================================
   // FILTER ORDERS
@@ -223,7 +316,10 @@ function Orders() {
   // ORDER PRODUCT DISPLAY
   // ========================================
 
-  const renderOrderProduct = (item: OrderItem, index: number) => (
+  const renderOrderProduct = (
+    item: OrderItem,
+    index: number
+  ) => (
     <div
       className="order-product"
       key={`${item.id}-${index}`}
@@ -394,7 +490,30 @@ function Orders() {
 
         <div className="orders-list">
 
-          {filteredOrders.length > 0 ? (
+          {loading ? (
+
+            <div className="orders-empty">
+              <Package size={42} />
+              <h3>Loading your orders...</h3>
+              <p>Please wait while we retrieve your orders.</p>
+            </div>
+
+          ) : loadError ? (
+
+            <div className="orders-empty">
+              <XCircle size={42} />
+              <h3>Unable to Load Orders</h3>
+              <p>{loadError}</p>
+
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+              >
+                Try Again
+              </button>
+            </div>
+
+          ) : filteredOrders.length > 0 ? (
 
             filteredOrders.map((order) => (
 

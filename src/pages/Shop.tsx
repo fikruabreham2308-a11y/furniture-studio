@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Search,
@@ -13,8 +13,19 @@ import {
   X,
 } from 'lucide-react'
 
+import {
+  collection,
+  onSnapshot,
+  query,
+  where,
+} from 'firebase/firestore'
+
+import { db } from '../config/firebase'
 import ProductCard from '../components/ProductCard/ProductCard'
-import { categories, allProducts } from '../data/categories'
+import {
+  categories,
+  allProducts as staticProducts,
+} from '../data/categories'
 import { useCart } from '../context/CartContext'
 import { useWishlist } from '../context/WishlistContext'
 import type { Product } from '../types'
@@ -33,19 +44,87 @@ function Shop() {
     isInWishlist,
   } = useWishlist()
 
+  // APPROVED SELLER PRODUCTS
+  const [sellerProducts, setSellerProducts] = useState<Product[]>([])
+  const [loadingSellerProducts, setLoadingSellerProducts] = useState(true)
+  const [sellerProductsError, setSellerProductsError] = useState('')
+
+  // LOAD APPROVED PRODUCTS FROM FIRESTORE
+  useEffect(() => {
+    const productsQuery = query(
+      collection(db, 'products'),
+      where('status', '==', 'approved')
+    )
+
+    const unsubscribe = onSnapshot(
+      productsQuery,
+      (snapshot) => {
+        const loadedProducts: Product[] = snapshot.docs.map((item) => {
+          const data = item.data()
+
+          return {
+            id: Number(data.id ?? item.id),
+            name: String(data.name ?? ''),
+            category: String(data.category ?? ''),
+            subcategory: String(data.subcategory ?? ''),
+            price: Number(data.price ?? 0),
+            rating: Number(data.rating ?? 0),
+            reviews: Number(data.reviews ?? 0),
+            image: String(data.image ?? ''),
+            description: String(data.description ?? ''),
+            ...(data.badge
+              ? { badge: String(data.badge) }
+              : {}),
+            isFeatured: Boolean(data.isFeatured),
+            sellerId: String(data.sellerId ?? ''),
+            sellerType: 'external',
+          }
+        })
+
+        setSellerProducts(loadedProducts)
+        setSellerProductsError('')
+        setLoadingSellerProducts(false)
+      },
+      (error) => {
+        console.error(
+          'Failed to load approved seller products:',
+          error
+        )
+
+        setSellerProductsError(
+          'Unable to load seller products. Please check your connection or Firebase permissions.'
+        )
+
+        setLoadingSellerProducts(false)
+      }
+    )
+
+    return () => unsubscribe()
+  }, [])
+
+  // COMBINE STATIC AND APPROVED SELLER PRODUCTS
+  const allProducts = useMemo(
+    () => [...staticProducts, ...sellerProducts],
+    [sellerProducts]
+  )
+
   // FILTER STATES
   const [search, setSearch] = useState('')
   const [activeCategory, setActiveCategory] = useState('All')
   const [sort, setSort] = useState('featured')
 
-  const [maxPrice, setMaxPrice] = useState(
-    Math.max(...allProducts.map((product) => product.price), 1000)
-  )
-
+  // MAXIMUM PRICE
   const maxPriceLimit = Math.max(
     ...allProducts.map((product) => product.price),
     1000
   )
+
+  const [maxPrice, setMaxPrice] = useState(maxPriceLimit)
+
+  // UPDATE MAXIMUM PRICE WHEN PRODUCTS LOAD
+  useEffect(() => {
+    setMaxPrice(maxPriceLimit)
+  }, [maxPriceLimit])
 
   // FILTER PRODUCTS
   const filteredProducts = useMemo(() => {
@@ -92,7 +171,7 @@ function Shop() {
     }
 
     return result
-  }, [activeCategory, search, maxPrice, sort])
+  }, [allProducts, activeCategory, search, maxPrice, sort])
 
   // ADD OR REMOVE PRODUCT FROM WISHLIST
   const toggleFavorite = (productId: number) => {
@@ -361,6 +440,13 @@ function Shop() {
           </div>
         )}
 
+        {/* FIRESTORE ERROR */}
+        {sellerProductsError && (
+          <p role="alert">
+            {sellerProductsError}
+          </p>
+        )}
+
         {/* PRODUCT GRID */}
         {filteredProducts.length > 0 ? (
 
@@ -389,6 +475,12 @@ function Shop() {
 
             ))}
 
+          </div>
+
+        ) : loadingSellerProducts ? (
+
+          <div className="shop-empty-state">
+            <p>Loading furniture products...</p>
           </div>
 
         ) : (
