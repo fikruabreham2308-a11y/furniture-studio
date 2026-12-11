@@ -1,5 +1,4 @@
 
-
 import {
   useState,
   useEffect,
@@ -56,25 +55,21 @@ import {
   query,
   where,
   getDocs,
+  getDoc,
   doc,
   setDoc,
+  deleteDoc,
+  updateDoc,
   serverTimestamp,
 } from 'firebase/firestore'
 
-import {
-  ref,
-  uploadBytes,
-  getDownloadURL,
-} from 'firebase/storage'
-
-import { auth, db, storage } from '../config/firebase'
+import { auth, db } from '../config/firebase'
 
 import { logoutUser } from '../services/authService'
 
 import type { Product } from '../types'
 
 import './SellerDashboard.css'
-
 
 // TYPES
 type OrderStatus = 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled'
@@ -230,18 +225,23 @@ function SellerDashboard() {
   const [inventoryStocks, setInventoryStocks] = useState<Record<number, number>>({})
   const [editingStockId, setEditingStockId] = useState<number | null>(null)
   const [stockInput, setStockInput] = useState('')
- const [, setLoadingProducts] = useState(true)
-const [, setProductsError] = useState('')
+  const [, setLoadingProducts] = useState(true)
+  const [, setProductsError] = useState('')
 
-
-  // LOAD SELLER PRODUCTS FROM FIREBASE
+ 
+  // LOAD SELLER PRODUCTS FROM FIRESTORE
   useEffect(() => {
+    let isMounted = true
+
     const loadProducts = async () => {
       const currentUser = auth.currentUser
 
       if (!currentUser) {
-        setProducts([])
-        setLoadingProducts(false)
+        if (isMounted) {
+          setProducts([])
+          setInventoryStocks({})
+          setLoadingProducts(false)
+        }
         return
       }
 
@@ -256,36 +256,61 @@ const [, setProductsError] = useState('')
 
         const snapshot = await getDocs(productsQuery)
 
+        const loadedStocks: Record<number, number> = {}
+
         const loadedProducts: Product[] = snapshot.docs.map((item) => {
           const data = item.data()
+          const productId = Number(data.id ?? item.id)
+
+          const savedStock = Number(
+            data.stock ?? data.inventory ?? 0
+          )
+
+          loadedStocks[productId] =
+            Number.isFinite(savedStock) && savedStock >= 0
+              ? savedStock
+              : 0
 
           return {
-            id: Number(data.id ?? item.id),
-            name: data.name,
-            category: data.category,
-            subcategory: data.subcategory,
-            price: Number(data.price),
+            id: productId,
+            name: String(data.name ?? ''),
+            category: String(data.category ?? ''),
+            subcategory: String(data.subcategory ?? ''),
+            price: Number(data.price ?? 0),
             rating: Number(data.rating ?? 0),
             reviews: Number(data.reviews ?? 0),
-            image: data.image,
-            description: data.description,
-            ...(data.badge ? { badge: data.badge } : {}),
+            image: String(data.image ?? ''),
+            description: String(data.description ?? ''),
+            ...(data.badge ? { badge: String(data.badge) } : {}),
             isFeatured: Boolean(data.isFeatured),
           }
         })
 
-        setProducts(loadedProducts)
+        if (isMounted) {
+          setProducts(loadedProducts)
+          setInventoryStocks(loadedStocks)
+        }
       } catch (error) {
         console.error('Failed to load seller products:', error)
-        setProductsError('Unable to load your products. Please try again.')
+
+        if (isMounted) {
+          setProductsError(
+            'Unable to load your products. Please try again.'
+          )
+        }
       } finally {
-        setLoadingProducts(false)
+        if (isMounted) {
+          setLoadingProducts(false)
+        }
       }
     }
 
     loadProducts()
-  }, [])
 
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
 
   // PRODUCT FORM
@@ -305,6 +330,73 @@ const [, setProductsError] = useState('')
   // STORE SETTINGS
   const [storeForm, setStoreForm] = useState<StoreForm>(initialStoreForm)
   const [storeSaved, setStoreSaved] = useState(false)
+  const [savingStore, setSavingStore] = useState(false)
+  const [loadingStore, setLoadingStore] = useState(true)
+  const [storeError, setStoreError] = useState('')
+
+  // LOAD STORE SETTINGS FROM FIRESTORE
+  useEffect(() => {
+    let isMounted = true
+
+    const loadStoreSettings = async () => {
+      const currentUser = auth.currentUser
+
+      if (!currentUser) {
+        if (isMounted) {
+          setStoreError('Please sign in again to load your store settings.')
+          setLoadingStore(false)
+        }
+        return
+      }
+
+      try {
+        setLoadingStore(true)
+        setStoreError('')
+
+        const storeRef = doc(db, 'stores', currentUser.uid)
+        const storeSnapshot = await getDoc(storeRef)
+
+        if (!isMounted) return
+
+        if (storeSnapshot.exists()) {
+          const data = storeSnapshot.data()
+
+          setStoreForm({
+            storeName: String(data.storeName ?? initialStoreForm.storeName),
+            description: String(data.description ?? initialStoreForm.description),
+            email: String(data.email ?? currentUser.email ?? ''),
+            phone: String(data.phone ?? ''),
+            location: String(data.location ?? ''),
+          })
+        } else {
+          setStoreForm({
+            ...initialStoreForm,
+            email: currentUser.email ?? '',
+          })
+        }
+      } catch (error) {
+        console.error('Failed to load store settings:', error)
+
+        if (isMounted) {
+          setStoreError(
+            error instanceof Error
+              ? error.message
+              : 'Unable to load store settings.'
+          )
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingStore(false)
+        }
+      }
+    }
+
+    void loadStoreSettings()
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   // SELLER INFORMATION
   const sellerName =
@@ -358,11 +450,12 @@ const [, setProductsError] = useState('')
     }))
   }
 
-  // IMAGE UPLOAD
+  // IMAGE UPLOAD / PREVIEW
   const handleImageUpload = (
     event: ChangeEvent<HTMLInputElement>
   ) => {
     const file = event.target.files?.[0]
+
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
@@ -377,6 +470,9 @@ const [, setProductsError] = useState('')
       return
     }
 
+    // Keep the original file for the Cloudinary upload.
+    setSelectedImageFile(file)
+
     const reader = new FileReader()
 
     reader.onload = () => {
@@ -385,21 +481,29 @@ const [, setProductsError] = useState('')
           ...current,
           image: reader.result as string,
         }))
+
         setImageName(file.name)
         setFormError('')
       }
     }
 
     reader.onerror = () => {
+      setSelectedImageFile(null)
+      setFormData((current) => ({
+        ...current,
+        image: '',
+      }))
+      setImageName('')
       setFormError('Unable to read this image.')
     }
 
     reader.readAsDataURL(file)
   }
 
- 
-  // ADD PRODUCT TO FIREBASE
-  const handleAddProduct = async (event: FormEvent<HTMLFormElement>) => {
+  // ADD PRODUCT TO FIRESTORE USING CLOUDINARY
+  const handleAddProduct = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault()
     setFormError('')
     setFormSuccess('')
@@ -434,20 +538,52 @@ const [, setProductsError] = useState('')
       return
     }
 
+    const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME
+    const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
+
+    if (!cloudName || !uploadPreset) {
+      setFormError(
+        'Cloudinary configuration is missing. Please check your .env file.'
+      )
+      return
+    }
+
     const productId = Date.now()
-    const imagePath = `products/${currentUser.uid}/${productId}-${selectedImageFile.name}`
 
     try {
       setSavingProduct(true)
 
-      // UPLOAD IMAGE TO FIREBASE STORAGE
-      const imageRef = ref(storage, imagePath)
+      // Upload the selected image to Cloudinary.
+      const uploadData = new FormData()
+      uploadData.append('file', selectedImageFile)
+      uploadData.append('upload_preset', uploadPreset)
 
-      await uploadBytes(imageRef, selectedImageFile)
+      const uploadResponse = await fetch(
+        `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+        {
+          method: 'POST',
+          body: uploadData,
+        }
+      )
 
-      const imageUrl = await getDownloadURL(imageRef)
+      const uploadResult: {
+        secure_url?: string
+        error?: {
+          message?: string
+        }
+      } = await uploadResponse.json()
 
-      // CREATE PRODUCT
+      if (!uploadResponse.ok || !uploadResult.secure_url) {
+        throw new Error(
+          uploadResult.error?.message ||
+          'Cloudinary image upload failed.'
+        )
+      }
+
+      // Use the public HTTPS URL returned by Cloudinary.
+      const imageUrl = uploadResult.secure_url
+
+      // Prepare the product data.
       const newProduct: Product = {
         id: productId,
         name: formData.name.trim(),
@@ -464,59 +600,103 @@ const [, setProductsError] = useState('')
         isFeatured: formData.isFeatured,
       }
 
-      // SAVE PRODUCT TO FIRESTORE
-      await setDoc(doc(db, 'products', String(productId)), {
-        ...newProduct,
-        sellerId: currentUser.uid,
-        status: 'pending',
-        imageStoragePath: imagePath,
-        createdAt: serverTimestamp(),
-      })
+      // Save the product in Firestore.
+      // New seller products must wait for Admin approval.
+      await setDoc(
+        doc(db, 'products', String(productId)),
+        {
+          ...newProduct,
+          sellerId: currentUser.uid,
+          status: 'pending',
+          createdAt: serverTimestamp(),
+        }
+      )
 
-      // UPDATE DASHBOARD
-      setProducts((current) => [newProduct, ...current])
+      // Update the dashboard after Firestore confirms the save.
+      setProducts((current) => [
+        newProduct,
+        ...current,
+      ])
 
       setInventoryStocks((current) => ({
         ...current,
         [newProduct.id]: 0,
       }))
 
-      // RESET FORM
+      // Reset the product form.
       setFormData(initialFormData)
       setSelectedImageFile(null)
       setImageName('')
+
+      const fileInput = document.getElementById(
+        'product-image'
+      ) as HTMLInputElement | null
+
+      if (fileInput) {
+        fileInput.value = ''
+      }
 
       setFormSuccess(
         'Product submitted successfully! It is waiting for admin approval.'
       )
 
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      window.scrollTo({
+        top: 0,
+        behavior: 'smooth',
+      })
     } catch (error) {
       console.error('Product upload failed:', error)
+
       setFormError(
-        'Unable to save your product. Please check Firebase and try again.'
+        error instanceof Error
+          ? error.message
+          : 'Unable to save your product. Please check Firebase and try again.'
       )
     } finally {
       setSavingProduct(false)
     }
   }
 
-
-  // DELETE PRODUCT
-  const handleDeleteProduct = (productId: number) => {
+  // DELETE PRODUCT FROM FIRESTORE
+  const handleDeleteProduct = async (productId: number) => {
     if (!window.confirm('Are you sure you want to remove this product?')) {
       return
     }
 
-    setProducts((current) =>
-      current.filter((product) => product.id !== productId)
-    )
+    const currentUser = auth.currentUser
 
-    setInventoryStocks((current) => {
-      const updated = { ...current }
-      delete updated[productId]
-      return updated
-    })
+    if (!currentUser) {
+      window.alert('Please sign in before deleting a product.')
+      return
+    }
+
+    try {
+      // Delete the actual Firestore document.
+      await deleteDoc(
+        doc(db, 'products', String(productId))
+      )
+
+      // Update the interface only after deletion succeeds.
+      setProducts((current) =>
+        current.filter((product) => product.id !== productId)
+      )
+
+      setInventoryStocks((current) => {
+        const updated = { ...current }
+        delete updated[productId]
+        return updated
+      })
+
+      window.alert('Product deleted successfully.')
+    } catch (error) {
+      console.error('Failed to delete product:', error)
+
+      window.alert(
+        error instanceof Error
+          ? error.message
+          : 'Unable to delete this product. Please try again.'
+      )
+    }
   }
 
   // ORDERS FILTER
@@ -560,7 +740,8 @@ const [, setProductsError] = useState('')
     (product) => (inventoryStocks[product.id] ?? 0) <= 5
   )
 
-  const handleStockSave = (productId: number) => {
+  
+  const handleStockSave = async (productId: number) => {
     const quantity = Number(stockInput)
 
     if (!Number.isInteger(quantity) || quantity < 0) {
@@ -568,14 +749,52 @@ const [, setProductsError] = useState('')
       return
     }
 
-    setInventoryStocks((current) => ({
-      ...current,
-      [productId]: quantity,
-    }))
+    const currentUser = auth.currentUser
 
-    setEditingStockId(null)
-    setStockInput('')
+    if (!currentUser) {
+      window.alert('Please log in again to update your inventory.')
+      return
+    }
+
+    const product = products.find(
+      (item) => item.id === productId
+    )
+
+    if (!product) {
+      window.alert('Product not found.')
+      return
+    }
+
+    try {
+      await updateDoc(
+        doc(db, 'products', String(productId)),
+        {
+          stock: quantity,
+          inventory: quantity,
+          updatedAt: serverTimestamp(),
+        }
+      )
+
+      setInventoryStocks((current) => ({
+        ...current,
+        [productId]: quantity,
+      }))
+
+      setEditingStockId(null)
+      setStockInput('')
+
+      window.alert('Stock quantity updated successfully.')
+    } catch (error) {
+      console.error('Failed to update product stock:', error)
+
+      window.alert(
+        error instanceof Error
+          ? error.message
+          : 'Unable to update stock. Please try again.'
+      )
+    }
   }
+
 
   // SALES CALCULATIONS
   const totalWeeklySales = weeklySales.reduce(
@@ -620,9 +839,55 @@ const [, setProductsError] = useState('')
     setStoreSaved(false)
   }
 
-  const handleStoreSave = (event: FormEvent<HTMLFormElement>) => {
+  const handleStoreSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setStoreSaved(true)
+    setStoreError('')
+    setStoreSaved(false)
+
+    const currentUser = auth.currentUser
+
+    if (!currentUser) {
+      setStoreError('Please sign in again before saving your store settings.')
+      return
+    }
+
+    if (!storeForm.storeName.trim()) {
+      setStoreError('Please enter your store name.')
+      return
+    }
+
+    try {
+      setSavingStore(true)
+
+      const storeRef = doc(db, 'stores', currentUser.uid)
+      const existingStore = await getDoc(storeRef)
+
+      const storeData = {
+        sellerId: currentUser.uid,
+        storeName: storeForm.storeName.trim(),
+        description: storeForm.description.trim(),
+        email: storeForm.email.trim(),
+        phone: storeForm.phone.trim(),
+        location: storeForm.location.trim(),
+        updatedAt: serverTimestamp(),
+        ...(!existingStore.exists()
+          ? { createdAt: serverTimestamp() }
+          : {}),
+      }
+
+      await setDoc(storeRef, storeData, { merge: true })
+      setStoreSaved(true)
+    } catch (error) {
+      console.error('Failed to save store settings:', error)
+
+      setStoreError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to save store settings. Please try again.'
+      )
+    } finally {
+      setSavingStore(false)
+    }
   }
 
   return (
@@ -1123,8 +1388,20 @@ const [, setProductsError] = useState('')
                         <button
                           type="button"
                           onClick={() => {
-                            setFormData((current) => ({ ...current, image: '' }))
+                            setFormData((current) => ({
+                              ...current,
+                              image: '',
+                            }))
+                            setSelectedImageFile(null)
                             setImageName('')
+
+                            const fileInput = document.getElementById(
+                              'product-image'
+                            ) as HTMLInputElement | null
+
+                            if (fileInput) {
+                              fileInput.value = ''
+                            }
                           }}
                         >
                           <Trash2 size={15} />
@@ -1181,9 +1458,18 @@ const [, setProductsError] = useState('')
                     className="seller-cancel-button"
                     onClick={() => {
                       setFormData(initialFormData)
+                      setSelectedImageFile(null)
                       setImageName('')
                       setFormError('')
                       setFormSuccess('')
+
+                      const fileInput = document.getElementById(
+                        'product-image'
+                      ) as HTMLInputElement | null
+
+                      if (fileInput) {
+                        fileInput.value = ''
+                      }
                     }}
                   >
                     Clear Form
@@ -1494,7 +1780,7 @@ const [, setProductsError] = useState('')
 
               <div className="seller-demo-notice">
                 <span className="seller-demo-dot" />
-                Stock quantities are managed locally in this frontend preview.
+              Stock quantities are saved to your Firebase inventory.
               </div>
 
               <div className="seller-orders-toolbar">
@@ -1998,10 +2284,21 @@ const [, setProductsError] = useState('')
                 </div>
               </div>
 
+              {loadingStore && (
+                <div className="seller-demo-notice">
+                  <span className="seller-demo-dot" />
+                  Loading your store settings...
+                </div>
+              )}
+
+              {storeError && (
+                <div className="seller-form-error">{storeError}</div>
+              )}
+
               {storeSaved && (
                 <div className="seller-form-success">
                   <CheckCircle2 size={19} />
-                  Your store settings have been updated in this preview.
+                  Your store settings have been saved successfully to Firebase.
                 </div>
               )}
 
@@ -2096,16 +2393,26 @@ const [, setProductsError] = useState('')
                     type="button"
                     className="seller-cancel-button"
                     onClick={() => {
-                      setStoreForm(initialStoreForm)
+                      const currentUser = auth.currentUser
+
+                      setStoreForm({
+                        ...initialStoreForm,
+                        email: currentUser?.email ?? '',
+                      })
                       setStoreSaved(false)
+                      setStoreError('')
                     }}
                   >
                     Reset Changes
                   </button>
 
-                  <button type="submit" className="seller-submit-product">
+                  <button
+                    type="submit"
+                    className="seller-submit-product"
+                    disabled={savingStore || loadingStore}
+                  >
                     <Save size={18} />
-                    Save Store Settings
+                    {savingStore ? 'Saving...' : 'Save Store Settings'}
                   </button>
                 </div>
               </form>
@@ -2113,9 +2420,9 @@ const [, setProductsError] = useState('')
               <div className="seller-settings-notice">
                 <AlertTriangle size={19} />
                 <p>
-                  These settings are currently saved only in the page state.
-                  Firebase persistence and seller profile verification will be
-                  added during backend integration.
+                  Your store information is saved in Firebase and linked
+                  to your seller account. You can update these details
+                  whenever necessary.
                 </p>
               </div>
             </section>
