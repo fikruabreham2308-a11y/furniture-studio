@@ -1024,3 +1024,202 @@
     transition: none !important;
   }
 }
+ /* very butonf */
+ /* Employee Product Upload */
+.employee-products-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.employee-product-add-button,
+.employee-product-submit-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 17px;
+  border: none;
+  border-radius: 8px;
+  background: #b88a44;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.employee-product-add-button:hover,
+.employee-product-submit-button:hover {
+  background: #987037;
+  transform: translateY(-1px);
+}
+
+.employee-product-add-form {
+  margin: 22px 0;
+  padding: 24px;
+  border: 1px solid #e8e1d5;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.employee-product-add-form h3 {
+  margin: 0 0 7px;
+  color: #29251f;
+  font-size: 20px;
+}
+
+.employee-product-add-form > p {
+  margin: 0 0 20px;
+  color: #777;
+  font-size: 13px;
+}
+
+.employee-product-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.employee-product-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #51483d;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.employee-product-form-grid input,
+.employee-product-form-grid select,
+.employee-product-form-grid textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #ded8cf;
+  border-radius: 7px;
+  outline: none;
+  background: #fff;
+  color: #29251f;
+  font: inherit;
+  font-weight: 400;
+}
+
+.employee-product-form-grid input:focus,
+.employee-product-form-grid select:focus,
+.employee-product-form-grid textarea:focus {
+  border-color: #b88a44;
+  box-shadow: 0 0 0 3px rgba(184, 138, 68, 0.12);
+}
+
+.employee-product-full-width {
+  grid-column: 1 / -1;
+}
+
+.employee-product-form-grid .employee-product-featured {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.employee-product-featured input {
+  width: 17px;
+  height: 17px;
+  accent-color: #b88a44;
+}
+
+.employee-product-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.employee-product-cancel-button {
+  padding: 11px 17px;
+  border: 1px solid #ded8cf;
+  border-radius: 8px;
+  background: #fff;
+  color: #51483d;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.employee-product-feedback {
+  margin: 14px 0;
+  padding: 12px 15px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.employee-product-feedback.success {
+  border: 1px solid #b9dfc5;
+  background: #edf8f0;
+  color: #246b39;
+}
+
+.employee-product-feedback.error {
+  border: 1px solid #efc4c4;
+  background: #fff0f0;
+  color: #a52c2c;
+}
+
+.employee-product-add-button:disabled,
+.employee-product-submit-button:disabled,
+.employee-product-cancel-button:disabled,
+.employee-product-save-stock:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+@media (max-width: 650px) {
+  .employee-product-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .employee-product-full-width {
+    grid-column: auto;
+  }
+
+  .employee-products-heading-actions {
+    width: 100%;
+  }
+
+  .employee-product-add-form {
+    padding: 16px;
+  }
+
+  .employee-product-form-actions {
+    flex-direction: column;
+  }
+
+  .employee-product-form-actions button {
+    width: 100%;
+  }
+}
+
+/* Employee dashboard dark mode */
+.employee-dashboard.employee-dark .employee-product-add-form {
+  background: #222;
+  border-color: #444;
+}
+
+.employee-dashboard.employee-dark .employee-product-add-form h3,
+.employee-dashboard.employee-dark .employee-product-form-grid label {
+  color: #eee;
+}
+
+.employee-dashboard.employee-dark .employee-product-form-grid input,
+.employee-dashboard.employee-dark .employee-product-form-grid select,
+.employee-dashboard.employee-dark .employee-product-form-grid textarea {
+  background: #292929;
+  border-color: #505050;
+  color: #eee;
+}
+
+.employee-dashboard.employee-dark .employee-product-cancel-button {
+  background: #292929;
+  border-color: #505050;
+  color: #eee;
+}

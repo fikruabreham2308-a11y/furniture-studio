@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+
+import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 
 import {
@@ -20,60 +21,29 @@ import {
   Download,
 } from 'lucide-react'
 
+import {
+  collection,
+  doc,
+  onSnapshot,
+  serverTimestamp,
+  updateDoc,
+} from 'firebase/firestore'
+
+import { db } from '../../../config/firebase'
+import { useAuth } from '../../../context/AuthContext'
+
 import type {
   AdminUser,
   AccountRole,
   AccountStatus,
+  AdminUserRole,
 } from '../types/admin.types'
+
 import './UserManagement.css'
 
-const initialUsers: AdminUser[] = [
-  {
-    id: 'USR-001',
-    name: 'Abebe Kebede',
-    email: 'abebe@example.com',
-    phone: '+251911000001',
-    role: 'Seller',
-    status: 'Active',
-    joinedAt: 'Nov 10, 2026',
-  },
-  {
-    id: 'USR-002',
-    name: 'Sara Ahmed',
-    email: 'sara@example.com',
-    phone: '+251911000002',
-    role: 'Employee',
-    status: 'Active',
-    joinedAt: 'Nov 12, 2026',
-  },
-  {
-    id: 'USR-003',
-    name: 'Daniel Bekele',
-    email: 'daniel@example.com',
-    phone: '+251911000003',
-    role: 'Delivery',
-    status: 'Pending',
-    joinedAt: 'Nov 15, 2026',
-  },
-  {
-    id: 'USR-004',
-    name: 'Hana Girma',
-    email: 'hana@example.com',
-    phone: '+251911000004',
-    role: 'Seller',
-    status: 'Suspended',
-    joinedAt: 'Nov 16, 2026',
-  },
-  {
-    id: 'USR-005',
-    name: 'Mekdes Tadesse',
-    email: 'mekdes@example.com',
-    phone: '+251911000005',
-    role: 'Employee',
-    status: 'Active',
-    joinedAt: 'Nov 18, 2026',
-  },
-]
+// =====================================
+// FORM TYPE
+// =====================================
 
 interface UserForm {
   name: string
@@ -89,8 +59,76 @@ const emptyForm: UserForm = {
   role: 'Seller',
 }
 
+// =====================================
+// FIRESTORE DATA HELPERS
+// =====================================
+
+const roleMap: Record<string, AdminUserRole | null> = {
+  admin: 'Admin',
+  superAdmin: 'Super Admin',
+  customer: 'Customer',
+  seller: 'Seller',
+  employee: 'Employee',
+  delivery: 'Delivery',
+}
+
+const statusMap: Record<string, AccountStatus> = {
+  active: 'Active',
+  pending: 'Pending',
+  suspended: 'Suspended',
+  rejected: 'Inactive',
+  inactive: 'Inactive',
+}
+
+const formatJoinedAt = (value: unknown): string => {
+  if (
+    value &&
+    typeof value === 'object' &&
+    'toDate' in value &&
+    typeof (value as { toDate?: unknown }).toDate === 'function'
+  ) {
+    const date = (value as { toDate: () => Date }).toDate()
+
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    })
+  }
+
+  return 'Not available'
+}
+
+const mapFirestoreUser = (
+  id: string,
+  data: Record<string, unknown>
+): AdminUser | null => {
+  const role = roleMap[String(data.role || '')]
+
+  if (!role) return null
+
+  const status = statusMap[String(data.status || '')] || 'Inactive'
+
+  return {
+    id,
+    name: String(data.fullName || 'Unnamed User'),
+    email: String(data.email || ''),
+    phone: String(data.phone || ''),
+    role,
+    status,
+    joinedAt: formatJoinedAt(data.createdAt),
+  }
+}
+
+// =====================================
+// USER MANAGEMENT COMPONENT
+// =====================================
+
 export default function UserManagement() {
-  const [users, setUsers] = useState<AdminUser[]>(initialUsers)
+  const { profile, loading: authLoading } = useAuth()
+
+  const [users, setUsers] = useState<AdminUser[]>([])
+  const [loadingUsers, setLoadingUsers] = useState(true)
 
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('All')
@@ -103,8 +141,67 @@ export default function UserManagement() {
   const [form, setForm] = useState<UserForm>(emptyForm)
   const [formError, setFormError] = useState('')
   const [message, setMessage] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  // Search and filter users
+  const isSuperAdmin =
+    profile?.role === 'superAdmin' &&
+    profile?.status === 'active'
+
+  // =====================================
+  // REAL-TIME FIRESTORE USER LISTENER
+  // =====================================
+
+  useEffect(() => {
+    if (authLoading) return
+
+    if (!isSuperAdmin) {
+      setUsers([])
+      setLoadingUsers(false)
+      return
+    }
+
+    setLoadingUsers(true)
+
+    const usersRef = collection(db, 'users')
+
+    const unsubscribe = onSnapshot(
+      usersRef,
+      (snapshot) => {
+        const firestoreUsers = snapshot.docs
+          .map((userDocument) =>
+            mapFirestoreUser(
+              userDocument.id,
+              userDocument.data()
+            )
+          )
+          .filter(
+            (user): user is AdminUser => user !== null
+          )
+          .sort((a, b) =>
+            a.name.localeCompare(b.name)
+          )
+
+        setUsers(firestoreUsers)
+        setLoadingUsers(false)
+      },
+      (error) => {
+        console.error('Firestore user loading error:', error)
+
+        setMessage(
+          'Unable to load users. Check your Firestore permissions.'
+        )
+
+        setLoadingUsers(false)
+      }
+    )
+
+    return () => unsubscribe()
+  }, [authLoading, isSuperAdmin])
+
+  // =====================================
+  // SEARCH AND FILTER USERS
+  // =====================================
+
   const filteredUsers = useMemo(() => {
     const searchTerm = search.trim().toLowerCase()
 
@@ -124,16 +221,30 @@ export default function UserManagement() {
     })
   }, [users, search, roleFilter, statusFilter])
 
-  // Dashboard statistics
+  // =====================================
+  // DASHBOARD STATISTICS
+  // =====================================
+
   const counts = useMemo(() => ({
     total: users.length,
-    sellers: users.filter((user) => user.role === 'Seller').length,
-    employees: users.filter((user) => user.role === 'Employee').length,
-    delivery: users.filter((user) => user.role === 'Delivery').length,
-    pending: users.filter((user) => user.status === 'Pending').length,
+    sellers: users.filter(
+      (user) => user.role === 'Seller'
+    ).length,
+    employees: users.filter(
+      (user) => user.role === 'Employee'
+    ).length,
+    delivery: users.filter(
+      (user) => user.role === 'Delivery'
+    ).length,
+    pending: users.filter(
+      (user) => user.status === 'Pending'
+    ).length,
   }), [users])
 
-  // Open create modal
+  // =====================================
+  // OPEN ASSIGN ROLE MODAL
+  // =====================================
+
   const openCreateModal = () => {
     setEditingUser(null)
     setForm(emptyForm)
@@ -141,24 +252,49 @@ export default function UserManagement() {
     setShowModal(true)
   }
 
-  // Open edit modal
+  // =====================================
+  // OPEN EDIT MODAL
+  // =====================================
+
   const openEditModal = (user: AdminUser) => {
+    if (
+      user.role === 'Super Admin' ||
+      user.role === 'Admin'
+    ) {
+      setMessage(
+        'Administrator accounts cannot be edited from this section.'
+      )
+      return
+    }
+
     setEditingUser(user)
 
     setForm({
       name: user.name,
       email: user.email,
       phone: user.phone || '',
-      role: user.role as AccountRole,
+      role: user.role,
     })
 
     setFormError('')
     setShowModal(true)
   }
 
-  // Create or update a user
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  // =====================================
+  // ASSIGN ROLE OR UPDATE ACCOUNT
+  // =====================================
+
+  const handleSubmit = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault()
+
+    if (!isSuperAdmin) {
+      setFormError(
+        'Only an active Super Admin can manage accounts.'
+      )
+      return
+    }
 
     const name = form.name.trim()
     const email = form.email.trim().toLowerCase()
@@ -169,64 +305,113 @@ export default function UserManagement() {
       return
     }
 
-    // Prevent duplicate email addresses
-    const duplicateEmail = users.some(
-      (user) =>
-        user.email.toLowerCase() === email &&
-        user.id !== editingUser?.id
-    )
+    setSubmitting(true)
+    setFormError('')
 
-    if (duplicateEmail) {
-      setFormError('An account with this email address already exists.')
+    try {
+      if (editingUser) {
+        if (email !== editingUser.email.toLowerCase()) {
+          setFormError(
+            'Email changes are not supported here. The Firebase Authentication email must also be updated.'
+          )
+          return
+        }
+
+        await updateDoc(
+          doc(db, 'users', editingUser.id),
+          {
+            fullName: name,
+            phone,
+            role: form.role.toLowerCase(),
+            updatedAt: serverTimestamp(),
+          }
+        )
+
+        setMessage(
+          `${name}'s account was updated successfully.`
+        )
+      } else {
+        // Find an account that has already registered.
+        const existingUser = users.find(
+          (user) => user.email.toLowerCase() === email
+        )
+
+        if (!existingUser) {
+          setFormError(
+            'No registered account was found with this email. Ask the user to register through the website first.'
+          )
+          return
+        }
+
+        // Only customer accounts can be assigned a staff role here.
+        if (existingUser.role !== 'Customer') {
+          setFormError(
+            `This email already belongs to a ${existingUser.role} account.`
+          )
+          return
+        }
+
+        // Assign a role to the existing Firebase user.
+        // The existing account status is intentionally preserved.
+        await updateDoc(
+          doc(db, 'users', existingUser.id),
+          {
+            fullName: name,
+            phone,
+            role: form.role.toLowerCase(),
+            updatedAt: serverTimestamp(),
+          }
+        )
+
+        setMessage(
+          `${name}'s existing account was successfully assigned the ${form.role} role.`
+        )
+      }
+
+      setForm(emptyForm)
+      setEditingUser(null)
+      setShowModal(false)
+    } catch (error) {
+      console.error('User management error:', error)
+
+      const firebaseError = error as {
+        code?: string
+        message?: string
+      }
+
+      if (firebaseError.code === 'permission-denied') {
+        setFormError(
+          'Permission denied. Check your Super Admin access and Firestore security rules.'
+        )
+      } else {
+        setFormError(
+          firebaseError.message ||
+          'Something went wrong. Please try again.'
+        )
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // =====================================
+  // UPDATE ACCOUNT STATUS
+  // =====================================
+
+  const handleStatusChange = async (user: AdminUser) => {
+    if (!isSuperAdmin) {
+      setMessage(
+        'Only an active Super Admin can change account status.'
+      )
       return
     }
 
-    if (editingUser) {
-      setUsers((previous) =>
-        previous.map((user) =>
-          user.id === editingUser.id
-            ? { ...user, name, email, phone, role: form.role }
-            : user
-        )
-      )
-
-      setMessage(`${name}'s account was updated successfully.`)
-    } else {
-      const newUser: AdminUser = {
-        id: `USR-${Date.now()}`,
-        name,
-        email,
-        phone,
-        role: form.role,
-        status: 'Pending',
-        joinedAt: new Date().toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        }),
-      }
-
-      setUsers((previous) => [newUser, ...previous])
-      setMessage('New account created successfully. It is awaiting approval.')
-    }
-
-    setForm(emptyForm)
-    setEditingUser(null)
-    setFormError('')
-    setShowModal(false)
-  }
-
-  // Update account status with separate Pending/Active/Suspended actions
-  const handleStatusChange = (user: AdminUser) => {
-    let nextStatus: AccountStatus
-
-    if (user.status === 'Pending') {
-      nextStatus = 'Active'
-    } else if (user.status === 'Active') {
-      nextStatus = 'Suspended'
-    } else {
-      nextStatus = 'Active'
-    }
+    const nextStatus: AccountStatus =
+      user.status === 'Pending'
+        ? 'Active'
+        : user.status === 'Active'
+          ? 'Suspended'
+          : 'Active'
 
     const actionMessage =
       user.status === 'Pending'
@@ -241,43 +426,48 @@ export default function UserManagement() {
 
     if (!confirmed) return
 
-    setUsers((previous) =>
-      previous.map((item) =>
-        item.id === user.id
-          ? { ...item, status: nextStatus }
-          : item
+    try {
+      await updateDoc(
+        doc(db, 'users', user.id),
+        {
+          status: nextStatus.toLowerCase(),
+          updatedAt: serverTimestamp(),
+        }
       )
-    )
 
-    if (selectedUser?.id === user.id) {
-      setSelectedUser({ ...user, status: nextStatus })
+      if (selectedUser?.id === user.id) {
+        setSelectedUser({
+          ...user,
+          status: nextStatus,
+        })
+      }
+
+      setMessage(
+        `${user.name}'s account is now ${nextStatus.toLowerCase()}.`
+      )
+    } catch (error) {
+      console.error('Status update error:', error)
+
+      setMessage(
+        'Unable to update account status. Check your Firestore permissions.'
+      )
     }
-
-    setMessage(
-      `${user.name}'s account is now ${nextStatus.toLowerCase()}.`
-    )
   }
 
-  // Delete account
+  // =====================================
+  // ACCOUNT DELETION
+  // =====================================
+
   const handleDelete = (user: AdminUser) => {
-    const confirmed = window.confirm(
-      `Are you sure you want to permanently remove ${user.name} from this demonstration list?`
+    setMessage(
+      `Secure deletion for ${user.name} is not enabled yet. We must implement the server-side deletion function before removing this account.`
     )
-
-    if (!confirmed) return
-
-    setUsers((previous) =>
-      previous.filter((item) => item.id !== user.id)
-    )
-
-    if (selectedUser?.id === user.id) {
-      setSelectedUser(null)
-    }
-
-    setMessage(`${user.name}'s account was removed from the list.`)
   }
 
-  // Export currently filtered users to CSV
+  // =====================================
+  // EXPORT USERS TO CSV
+  // =====================================
+
   const handleExport = () => {
     if (filteredUsers.length === 0) {
       setMessage('There are no users to export.')
@@ -314,29 +504,68 @@ export default function UserManagement() {
       ),
     ].join('\n')
 
-    const blob = new Blob([`\uFEFF${csvContent}`], {
-      type: 'text/csv;charset=utf-8;',
-    })
+    const blob = new Blob(
+      [`\uFEFF${csvContent}`],
+      { type: 'text/csv;charset=utf-8;' }
+    )
 
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
 
     link.href = url
     link.download = 'furniture-studio-users.csv'
+
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
 
     URL.revokeObjectURL(url)
 
-    setMessage(`${filteredUsers.length} user records exported successfully.`)
+    setMessage(
+      `${filteredUsers.length} user records exported successfully.`
+    )
   }
+
+  // =====================================
+  // STATUS ACTION LABEL
+  // =====================================
 
   const getStatusActionLabel = (status: AccountStatus) => {
     if (status === 'Pending') return 'Approve'
     if (status === 'Active') return 'Suspend'
     return 'Reactivate'
   }
+
+  // =====================================
+  // AUTHORIZATION CHECK
+  // =====================================
+
+  if (authLoading || loadingUsers) {
+    return (
+      <div className="admin-section-page">
+        <div className="admin-panel">
+          <p>Loading marketplace users...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!isSuperAdmin) {
+    return (
+      <div className="admin-section-page">
+        <div className="admin-panel">
+          <h3>Access Restricted</h3>
+          <p>
+            Only an active Super Admin can access this user management section.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  // =====================================
+  // PAGE UI
+  // =====================================
 
   return (
     <div className="admin-section-page">
@@ -346,7 +575,7 @@ export default function UserManagement() {
         <div>
           <h2>User Management</h2>
           <p>
-            Create and manage Seller, Employee, and Delivery accounts.
+            Manage registered users and assign Seller, Employee, and Delivery roles.
           </p>
         </div>
 
@@ -355,7 +584,7 @@ export default function UserManagement() {
           onClick={openCreateModal}
         >
           <Plus size={18} />
-          Add New User
+          Assign Staff Role
         </button>
       </div>
 
@@ -450,9 +679,12 @@ export default function UserManagement() {
             aria-label="Filter by role"
           >
             <option value="All">All Roles</option>
+            <option value="Customer">Customer</option>
             <option value="Seller">Seller</option>
             <option value="Employee">Employee</option>
             <option value="Delivery">Delivery</option>
+            <option value="Admin">Admin</option>
+            <option value="Super Admin">Super Admin</option>
           </select>
 
           <select
@@ -564,7 +796,7 @@ export default function UserManagement() {
 
                       <button
                         type="button"
-                        title="Delete account"
+                        title="Secure deletion not yet enabled"
                         aria-label={`Delete ${user.name}`}
                         onClick={() => handleDelete(user)}
                       >
@@ -592,7 +824,8 @@ export default function UserManagement() {
         <div className="admin-panel-heading">
           <p>
             Showing {filteredUsers.length} of {users.length} users
-            {counts.pending > 0 && ` • ${counts.pending} pending approval`}
+            {counts.pending > 0 &&
+              ` • ${counts.pending} pending approval`}
           </p>
         </div>
 
@@ -607,13 +840,15 @@ export default function UserManagement() {
             <div className="admin-modal-heading">
               <div>
                 <h3>
-                  {editingUser ? 'Edit User Account' : 'Create User Account'}
+                  {editingUser
+                    ? 'Edit User Account'
+                    : 'Assign Staff Role'}
                 </h3>
 
                 <p>
                   {editingUser
                     ? 'Update the account information and assigned role.'
-                    : 'Add a Seller, Employee, or Delivery account.'}
+                    : 'Enter the email address of an already registered customer.'}
                 </p>
               </div>
 
@@ -639,7 +874,10 @@ export default function UserManagement() {
                 required
                 value={form.name}
                 onChange={(event) =>
-                  setForm({ ...form, name: event.target.value })
+                  setForm({
+                    ...form,
+                    name: event.target.value,
+                  })
                 }
                 placeholder="Enter full name"
               />
@@ -648,11 +886,15 @@ export default function UserManagement() {
               <input
                 required
                 type="email"
+                readOnly={!!editingUser}
                 value={form.email}
                 onChange={(event) =>
-                  setForm({ ...form, email: event.target.value })
+                  setForm({
+                    ...form,
+                    email: event.target.value,
+                  })
                 }
-                placeholder="Enter email address"
+                placeholder="Enter registered email address"
               />
 
               <label>Phone Number</label>
@@ -660,36 +902,34 @@ export default function UserManagement() {
                 type="tel"
                 value={form.phone}
                 onChange={(event) =>
-                  setForm({ ...form, phone: event.target.value })
+                  setForm({
+                    ...form,
+                    phone: event.target.value,
+                  })
                 }
                 placeholder="+251..."
               />
 
               <label>Account Role</label>
 
-            <select
-         value={form.role}
-             disabled={
-              editingUser?.role === 'Admin' ||
-           editingUser?.role === 'Super Admin'
-              }
-              onChange={(event) =>
-          setForm({
-            ...form,
-                role: event.target.value as AccountRole,
-                })
-               }
-               >
-           <option value="Seller">Seller</option>
-           <option value="Employee">Employee</option>
-           <option value="Delivery">Delivery</option>
-             
+              <select
+                value={form.role}
+                onChange={(event) =>
+                  setForm({
+                    ...form,
+                    role: event.target.value as AccountRole,
+                  })
+                }
+              >
+                <option value="Customer">Customer</option>
+                <option value="Seller">Seller</option>
+                <option value="Employee">Employee</option>
+                <option value="Delivery">Delivery</option>
               </select>
 
               <div className="admin-form-note">
                 <ShieldCheck size={17} />
-
-                Admin and Super Admin accounts cannot be created here.
+                Admin and Super Admin roles cannot be assigned here.
               </div>
 
               <div className="admin-modal-actions">
@@ -697,6 +937,7 @@ export default function UserManagement() {
                 <button
                   type="button"
                   className="admin-dialog-cancel"
+                  disabled={submitting}
                   onClick={() => setShowModal(false)}
                 >
                   Cancel
@@ -705,8 +946,13 @@ export default function UserManagement() {
                 <button
                   type="submit"
                   className="admin-primary-button"
+                  disabled={submitting}
                 >
-                  {editingUser ? 'Save Changes' : 'Create Account'}
+                  {submitting
+                    ? 'Please wait...'
+                    : editingUser
+                      ? 'Save Changes'
+                      : 'Assign Role'}
                 </button>
 
               </div>

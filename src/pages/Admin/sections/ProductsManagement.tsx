@@ -13,10 +13,14 @@ import {
 import { db } from '../../../config/firebase'
 import './ProductsManagement.css'
 
+type ProductSourceFilter = 'All' | 'Seller' | 'Employee' | 'Unknown'
+
 export default function ProductsManagement() {
   const [products, setProducts] = useState<AdminProduct[]>([])
   const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState('All')
+  const [statusFilter, setStatusFilter] = useState('All')
+  const [sourceFilter, setSourceFilter] =
+    useState<ProductSourceFilter>('All')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -41,12 +45,36 @@ export default function ProductsManagement() {
                   ? 'Suspended'
                   : 'Pending'
 
+          // IDENTIFY PRODUCT SOURCE
+          const source: AdminProduct['source'] =
+            data.ownerType === 'platform' || Boolean(data.uploadedBy)
+              ? 'Employee'
+              : data.sellerId
+                ? 'Seller'
+                : 'Unknown'
+
+          // IDENTIFY PRODUCT UPLOADER
+          const uploaderId = String(
+            data.uploadedBy ?? data.sellerId ?? ''
+          )
+
+          const seller = String(
+            data.sellerName ??
+              data.seller ??
+              data.employeeName ??
+              (source === 'Employee'
+                ? 'Platform Employee'
+                : source === 'Seller'
+                  ? data.sellerId
+                  : 'Unknown Uploader')
+          )
+
           return {
             id: item.id,
             name: String(data.name ?? 'Unnamed Product'),
-            seller: String(
-              data.sellerName ?? data.seller ?? data.sellerId ?? 'Unknown Seller'
-            ),
+            seller,
+            source,
+            uploaderId,
             category: String(data.category ?? 'Uncategorized'),
             price: Number(data.price ?? 0),
             status,
@@ -69,21 +97,25 @@ export default function ProductsManagement() {
     return () => unsubscribe()
   }, [])
 
-  // SEARCH AND FILTER
+  // SEARCH AND FILTER PRODUCTS
   const filtered = useMemo(
     () =>
       products.filter((product) => {
-        const matchesSearch =
-          `${product.name} ${product.seller} ${product.category}`
+        const searchText =
+          `${product.name} ${product.seller} ${product.category} ${product.source} ${product.id}`
             .toLowerCase()
-            .includes(search.toLowerCase())
 
-        return (
-          matchesSearch &&
-          (filter === 'All' || product.status === filter)
-        )
+        const matchesSearch = searchText.includes(search.toLowerCase())
+
+        const matchesStatus =
+          statusFilter === 'All' || product.status === statusFilter
+
+        const matchesSource =
+          sourceFilter === 'All' || product.source === sourceFilter
+
+        return matchesSearch && matchesStatus && matchesSource
       }),
-    [products, search, filter]
+    [products, search, statusFilter, sourceFilter]
   )
 
   // APPROVE OR REJECT PRODUCT
@@ -136,9 +168,15 @@ export default function ProductsManagement() {
       <div className="admin-page-intro">
         <div>
           <h2>Product Management</h2>
-          <p>Review, approve, and manage products listed by marketplace sellers.</p>
+          <p>
+            Review and manage products uploaded by marketplace sellers and
+            Furniture Studio employees.
+          </p>
         </div>
-        <span className="admin-count-label">{products.length} Products</span>
+
+        <span className="admin-count-label">
+          {products.length} Products
+        </span>
       </div>
 
       <div className="admin-panel">
@@ -148,22 +186,35 @@ export default function ProductsManagement() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search product, seller, category..."
+              placeholder="Search product, uploader, category..."
             />
           </div>
 
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
             <option value="All">All statuses</option>
             <option value="Pending">Pending</option>
             <option value="Approved">Approved</option>
             <option value="Rejected">Rejected</option>
             <option value="Suspended">Suspended</option>
           </select>
+
+          <select
+            value={sourceFilter}
+            onChange={(e) =>
+              setSourceFilter(e.target.value as ProductSourceFilter)
+            }
+          >
+            <option value="All">All product sources</option>
+            <option value="Seller">Seller Products</option>
+            <option value="Employee">Employee Products</option>
+            <option value="Unknown">Unknown / Legacy</option>
+          </select>
         </div>
 
-        {error && (
-          <p role="alert">{error}</p>
-        )}
+        {error && <p role="alert">{error}</p>}
 
         {loading ? (
           <p>Loading products...</p>
@@ -173,7 +224,8 @@ export default function ProductsManagement() {
               <thead>
                 <tr>
                   <th>Product</th>
-                  <th>Seller</th>
+                  <th>Uploaded By</th>
+                  <th>Product Source</th>
                   <th>Category</th>
                   <th>Price</th>
                   <th>Status</th>
@@ -191,9 +243,24 @@ export default function ProductsManagement() {
                       </small>
                     </td>
 
-                    <td>{product.seller}</td>
+                    <td>
+                      {product.seller}
+                      {product.uploaderId && (
+                        <small className="admin-table-subtext">
+                          ID: {product.uploaderId}
+                        </small>
+                      )}
+                    </td>
+
+                    <td>
+                      <strong>{product.source} Product</strong>
+                    </td>
+
                     <td>{product.category}</td>
-                    <td>ETB {product.price.toLocaleString()}</td>
+
+                    <td>
+                      ETB {product.price.toLocaleString()}
+                    </td>
 
                     <td>
                       <span
@@ -254,7 +321,7 @@ export default function ProductsManagement() {
 
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="admin-table-empty">
+                    <td colSpan={7} className="admin-table-empty">
                       No products found.
                     </td>
                   </tr>

@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Search,
   Eye,
@@ -16,6 +16,15 @@ import {
   Package,
 } from 'lucide-react'
 
+import {
+  collection,
+  doc,
+  onSnapshot,
+  serverTimestamp,
+  updateDoc,
+} from 'firebase/firestore'
+
+import { db } from '../../../config/firebase'
 import './OrdersManagement.css'
 
 type OrderStatus =
@@ -25,7 +34,12 @@ type OrderStatus =
   | 'Delivered'
   | 'Cancelled'
 
-type PaymentStatus = 'Paid' | 'Pending' | 'Failed' | 'Refunded'
+type PaymentStatus =
+  | 'Paid'
+  | 'Pending'
+  | 'Failed'
+  | 'Refunded'
+  | 'Not Processed'
 
 interface OrderItem {
   name: string
@@ -35,6 +49,7 @@ interface OrderItem {
 
 interface Order {
   id: string
+  firestoreId: string
   customer: string
   email: string
   phone: string
@@ -46,101 +61,6 @@ interface Order {
   paymentStatus: PaymentStatus
   status: OrderStatus
 }
-
-const initialOrders: Order[] = [
-  {
-    id: 'ORD-1001',
-    customer: 'Abebe Kebede',
-    email: 'abebe@example.com',
-    phone: '+251 911 234 567',
-    address: 'Bole, Addis Ababa',
-    date: '2026-11-20',
-    items: [
-      { name: 'Modern Luxury Sofa', quantity: 1, price: 45000 },
-      { name: 'Wooden Coffee Table', quantity: 1, price: 12500 },
-    ],
-    total: 57500,
-    paymentMethod: 'Telebirr',
-    paymentStatus: 'Paid',
-    status: 'Delivered',
-  },
-  {
-    id: 'ORD-1002',
-    customer: 'Meron Tesfaye',
-    email: 'meron@example.com',
-    phone: '+251 912 345 678',
-    address: 'Hawassa, Ethiopia',
-    date: '2026-11-21',
-    items: [
-      { name: 'King Size Bed', quantity: 1, price: 52000 },
-    ],
-    total: 52000,
-    paymentMethod: 'Cash on Delivery',
-    paymentStatus: 'Pending',
-    status: 'Pending',
-  },
-  {
-    id: 'ORD-1003',
-    customer: 'Dawit Alemu',
-    email: 'dawit@example.com',
-    phone: '+251 913 456 789',
-    address: 'Jimma, Ethiopia',
-    date: '2026-11-21',
-    items: [
-      { name: 'Classic Office Chair', quantity: 2, price: 12500 },
-    ],
-    total: 25000,
-    paymentMethod: 'Bank Transfer',
-    paymentStatus: 'Paid',
-    status: 'Processing',
-  },
-  {
-    id: 'ORD-1004',
-    customer: 'Hana Getachew',
-    email: 'hana@example.com',
-    phone: '+251 914 567 890',
-    address: 'Bahir Dar, Ethiopia',
-    date: '2026-11-22',
-    items: [
-      { name: 'Wooden Dining Table', quantity: 1, price: 28000 },
-      { name: 'Dining Chair', quantity: 4, price: 3500 },
-    ],
-    total: 42000,
-    paymentMethod: 'Telebirr',
-    paymentStatus: 'Paid',
-    status: 'Shipped',
-  },
-  {
-    id: 'ORD-1005',
-    customer: 'Samuel Bekele',
-    email: 'samuel@example.com',
-    phone: '+251 915 678 901',
-    address: 'Adama, Ethiopia',
-    date: '2026-11-22',
-    items: [
-      { name: 'Modern Bookshelf', quantity: 1, price: 18000 },
-    ],
-    total: 18000,
-    paymentMethod: 'Card Payment',
-    paymentStatus: 'Failed',
-    status: 'Cancelled',
-  },
-  {
-    id: 'ORD-1006',
-    customer: 'Selamawit Tadesse',
-    email: 'selam@example.com',
-    phone: '+251 916 789 012',
-    address: 'Dire Dawa, Ethiopia',
-    date: '2026-11-23',
-    items: [
-      { name: 'Luxury Bedroom Set', quantity: 1, price: 85000 },
-    ],
-    total: 85000,
-    paymentMethod: 'Cash on Delivery',
-    paymentStatus: 'Pending',
-    status: 'Pending',
-  },
-]
 
 const orderStatuses: OrderStatus[] = [
   'Pending',
@@ -155,18 +75,132 @@ const paymentStatuses: PaymentStatus[] = [
   'Paid',
   'Failed',
   'Refunded',
+  'Not Processed',
 ]
 
 type OrderFilter = 'All' | OrderStatus
 
+const validOrderStatuses: OrderStatus[] = [
+  'Pending',
+  'Processing',
+  'Shipped',
+  'Delivered',
+  'Cancelled',
+]
+
+const validPaymentStatuses: PaymentStatus[] = [
+  'Paid',
+  'Pending',
+  'Failed',
+  'Refunded',
+  'Not Processed',
+]
+
+function mapFirestoreOrder(
+  documentId: string,
+  data: Record<string, any>,
+): Order {
+  const rawItems = Array.isArray(data.items) ? data.items : []
+
+  const items: OrderItem[] = rawItems.map((item: any) => ({
+    name: String(item.name ?? 'Furniture Product'),
+    quantity: Math.max(1, Number(item.quantity) || 1),
+    price: Number(item.price) || 0,
+  }))
+
+  return {
+    id: String(data.id ?? documentId),
+    firestoreId: documentId,
+    customer: String(data.customerName ?? 'Customer'),
+    email: String(data.customerEmail ?? ''),
+    phone: String(data.customerPhone ?? ''),
+    address: String(data.address ?? 'Address not provided'),
+    date: String(data.date ?? 'Date unavailable'),
+    items,
+    total: Number(data.total) || 0,
+    paymentMethod: String(data.payment ?? 'Not specified'),
+    paymentStatus: validPaymentStatuses.includes(data.paymentStatus)
+      ? data.paymentStatus
+      : 'Not Processed',
+    status: validOrderStatuses.includes(data.status)
+      ? data.status
+      : 'Processing',
+  }
+}
+
 function OrdersManagement() {
-  const [orders, setOrders] = useState<Order[]>(initialOrders)
+  const [orders, setOrders] = useState<Order[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [activeFilter, setActiveFilter] = useState<OrderFilter>('All')
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   const formatCurrency = (amount: number) =>
     `ETB ${amount.toLocaleString('en-US')}`
+
+  // Load all customer orders from Firestore in real time.
+  useEffect(() => {
+    const ordersRef = collection(db, 'orders')
+
+    const unsubscribe = onSnapshot(
+      ordersRef,
+      (snapshot) => {
+        const loadedOrders = snapshot.docs.map((orderDocument) =>
+          mapFirestoreOrder(
+            orderDocument.id,
+            orderDocument.data() as Record<string, any>,
+          ),
+        )
+
+        // Show the newest orders first.
+        loadedOrders.sort((a, b) => {
+          const aDate = snapshot.docs.find(
+            (document) => document.id === a.firestoreId,
+          )?.data().createdAt
+
+          const bDate = snapshot.docs.find(
+            (document) => document.id === b.firestoreId,
+          )?.data().createdAt
+
+          const aTime =
+            typeof aDate?.toMillis === 'function'
+              ? aDate.toMillis()
+              : 0
+
+          const bTime =
+            typeof bDate?.toMillis === 'function'
+              ? bDate.toMillis()
+              : 0
+
+          return bTime - aTime
+        })
+
+        setOrders(loadedOrders)
+
+        // Keep the open order modal synchronized with Firestore.
+        setSelectedOrder((current) => {
+          if (!current) return null
+
+          return (
+            loadedOrders.find(
+              (order) => order.firestoreId === current.firestoreId,
+            ) ?? null
+          )
+        })
+
+        setLoading(false)
+        setLoadError('')
+      },
+      (error) => {
+        console.error('Error loading customer orders:', error)
+        setLoadError('Unable to load orders. Please check your connection and permissions.')
+        setLoading(false)
+      },
+    )
+
+    return () => unsubscribe()
+  }, [])
 
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
@@ -204,19 +238,26 @@ function OrdersManagement() {
     (order) => order.status === 'Delivered',
   ).length
 
-  const updateOrder = (
+  // Save order and payment status changes to Firestore.
+  const updateOrder = async (
     orderId: string,
     changes: Partial<Pick<Order, 'status' | 'paymentStatus'>>,
   ) => {
-    setOrders((previous) =>
-      previous.map((order) =>
-        order.id === orderId ? { ...order, ...changes } : order,
-      ),
-    )
+    try {
+      const orderRef = doc(db, 'orders', orderId)
 
-    setSelectedOrder((previous) =>
-      previous?.id === orderId ? { ...previous, ...changes } : previous,
-    )
+      await updateDoc(orderRef, {
+        ...changes,
+        updatedAt: serverTimestamp(),
+      })
+
+      setLoadError('')
+    } catch (error) {
+      console.error('Error updating order:', error)
+      setLoadError(
+        'Unable to update this order. Please check your permissions and try again.',
+      )
+    }
   }
 
   const cancelOrder = (order: Order) => {
@@ -226,7 +267,7 @@ function OrdersManagement() {
 
     if (!confirmed) return
 
-    updateOrder(order.id, { status: 'Cancelled' })
+    void updateOrder(order.firestoreId, { status: 'Cancelled' })
   }
 
   const getNextStatus = (status: OrderStatus): OrderStatus | null => {
@@ -323,6 +364,10 @@ function OrdersManagement() {
           </div>
         </div>
 
+        {loadError && (
+          <p role="alert">{loadError}</p>
+        )}
+
         {/* Filters */}
         <div className="order-filters">
           {(['All', ...orderStatuses] as OrderFilter[]).map((filter) => (
@@ -355,8 +400,16 @@ function OrdersManagement() {
             </thead>
 
             <tbody>
-              {filteredOrders.map((order) => (
-                <tr key={order.id}>
+              {loading && (
+                <tr>
+                  <td colSpan={8} className="orders-empty">
+                    Loading customer orders...
+                  </td>
+                </tr>
+              )}
+
+              {!loading && filteredOrders.map((order) => (
+                <tr key={order.firestoreId}>
                   <td>
                     <strong className="order-id">{order.id}</strong>
                   </td>
@@ -415,8 +468,9 @@ function OrdersManagement() {
                             title="Advance order status"
                             onClick={() => {
                               const nextStatus = getNextStatus(order.status)
+
                               if (nextStatus) {
-                                updateOrder(order.id, {
+                                void updateOrder(order.firestoreId, {
                                   status: nextStatus,
                                 })
                               }
@@ -430,7 +484,7 @@ function OrdersManagement() {
                 </tr>
               ))}
 
-              {filteredOrders.length === 0 && (
+              {!loading && filteredOrders.length === 0 && (
                 <tr>
                   <td colSpan={8} className="orders-empty">
                     No orders found. Try another search or filter.
@@ -531,7 +585,7 @@ function OrdersManagement() {
                 <select
                   value={selectedOrder.paymentStatus}
                   onChange={(event) =>
-                    updateOrder(selectedOrder.id, {
+                    void updateOrder(selectedOrder.firestoreId, {
                       paymentStatus: event.target.value as PaymentStatus,
                     })
                   }
@@ -558,7 +612,7 @@ function OrdersManagement() {
                 <select
                   value={selectedOrder.status}
                   onChange={(event) =>
-                    updateOrder(selectedOrder.id, {
+                    void updateOrder(selectedOrder.firestoreId, {
                       status: event.target.value as OrderStatus,
                     })
                   }

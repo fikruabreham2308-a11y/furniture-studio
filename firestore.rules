@@ -1,0 +1,503 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =====================================
+    // HELPER FUNCTIONS
+    // =====================================
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userExists(uid) {
+      return exists(
+        /databases/$(database)/documents/users/$(uid)
+      );
+    }
+
+    function userProfile() {
+      return get(
+        /databases/$(database)/documents/users/$(request.auth.uid)
+      ).data;
+    }
+
+    function isActiveUser() {
+      return signedIn()
+        && userExists(request.auth.uid)
+        && userProfile().status == 'active';
+    }
+
+    function isAdmin() {
+      return isActiveUser()
+        && userProfile().role == 'admin';
+    }
+
+    function isSuperAdmin() {
+      return isActiveUser()
+        && userProfile().role == 'superAdmin';
+    }
+
+    function isAdminOrSuperAdmin() {
+      return isAdmin() || isSuperAdmin();
+    }
+
+    function isActiveCustomer() {
+      return isActiveUser()
+        && userProfile().role == 'customer';
+    }
+
+    function isActiveSeller() {
+      return isActiveUser()
+        && userProfile().role == 'seller';
+    }
+
+    function isActiveEmployee() {
+     return isActiveUser()
+    && userProfile().role == 'employee';
+    }
+
+    // =====================================
+    // USER PROFILES
+    // =====================================
+
+    match /users/{userId} {
+
+      allow get: if signedIn()
+        && (
+          request.auth.uid == userId
+          || isAdminOrSuperAdmin()
+        );
+
+      allow list: if isAdminOrSuperAdmin();
+
+      // Users can only create their own customer profile.
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasAll([
+          'uid', 'fullName', 'email', 'role',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'fullName', 'email', 'phone',
+          'photoURL', 'role', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == userId
+        && request.resource.data.fullName is string
+        && request.resource.data.email is string
+        && request.resource.data.role == 'customer'
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // Users can update their own basic profile only.
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'fullName', 'phone', 'photoURL', 'updatedAt'
+          ])
+        && request.resource.data.updatedAt == request.time;
+
+      // Admins can manage non-admin user accounts.
+      allow update: if isAdmin()
+        && resource.data.role != 'admin'
+        && resource.data.role != 'superAdmin'
+        && request.resource.data.role in [
+          'seller', 'employee', 'delivery', 'customer'
+        ]
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'fullName', 'email', 'phone', 'photoURL',
+            'role', 'status', 'updatedAt'
+          ])
+        && request.resource.data.status in [
+          'active', 'pending', 'suspended', 'rejected'
+        ]
+        && request.resource.data.updatedAt == request.time;
+
+      // Only Super Admin can manage existing Admin accounts.
+      allow update: if isSuperAdmin()
+        && resource.data.role != 'superAdmin'
+        && request.resource.data.role in [
+          'admin', 'seller', 'employee', 'delivery', 'customer'
+        ]
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'fullName', 'email', 'phone', 'photoURL',
+            'role', 'status', 'updatedAt'
+          ])
+        && request.resource.data.status in [
+          'active', 'pending', 'suspended', 'rejected'
+        ]
+        && request.resource.data.updatedAt == request.time;
+
+      // Account deletion is handled by a trusted backend.
+      allow delete: if false;
+    }
+
+
+    // =====================================
+    // SELLER APPLICATIONS
+    // =====================================
+
+    match /sellerApplications/{applicationId} {
+
+      allow get: if signedIn()
+        && (
+          request.auth.uid == applicationId
+          || isAdminOrSuperAdmin()
+        );
+
+      allow list: if isAdminOrSuperAdmin();
+
+      allow create: if isActiveUser()
+        && userProfile().role == 'customer'
+        && request.auth.uid == applicationId
+        && request.resource.data.keys().hasAll([
+          'ownerUid', 'ownerName', 'businessName', 'email',
+          'phone', 'location', 'category', 'description',
+          'documentName', 'documentUrl', 'documentStoragePath',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'ownerUid', 'ownerName', 'businessName', 'email',
+          'phone', 'location', 'category', 'description',
+          'documentName', 'documentUrl', 'documentStoragePath',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerName is string
+        && request.resource.data.businessName is string
+        && request.resource.data.email is string
+        && request.resource.data.phone is string
+        && request.resource.data.location is string
+        && request.resource.data.category is string
+        && request.resource.data.description is string
+        && request.resource.data.documentName is string
+        && request.resource.data.documentUrl is string
+        && request.resource.data.documentStoragePath is string
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isAdminOrSuperAdmin()
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'status', 'reviewedAt', 'reviewedBy',
+            'rejectionReason'
+          ])
+        && request.resource.data.status in [
+          'pending', 'approved', 'rejected'
+        ];
+
+      allow delete: if isAdminOrSuperAdmin();
+    }
+
+
+    // =====================================
+    // PRODUCTS
+    // =====================================
+
+   
+    match /products/{productId} {
+
+  // Approved products are public.
+  // Sellers can read their own products.
+  // Employees can read only their own Furniture Studio products.
+  // Admins can read all products.
+  allow read: if resource.data.status == 'approved'
+    || (
+      isActiveSeller()
+      && resource.data.sellerId == request.auth.uid
+    )
+    || (
+      isActiveEmployee()
+      && resource.data.ownerType == 'platform'
+      && resource.data.uploadedBy == request.auth.uid
+    )
+    || isAdminOrSuperAdmin();
+
+
+  // Sellers create their own external products.
+  // Employees create Furniture Studio-owned products.
+  allow create: if (
+      isActiveSeller()
+      && request.resource.data.sellerId == request.auth.uid
+      && request.resource.data.status == 'pending'
+      && request.resource.data.name is string
+      && request.resource.data.price is number
+      && request.resource.data.image is string
+    )
+    || (
+      isActiveEmployee()
+      && request.resource.data.ownerType == 'platform'
+      && request.resource.data.uploadedBy == request.auth.uid
+      && !('sellerId' in request.resource.data)
+      && request.resource.data.status == 'pending'
+      && request.resource.data.name is string
+      && request.resource.data.price is number
+      && request.resource.data.image is string
+    );
+
+
+  // Sellers can update permitted fields on their own products.
+  allow update: if isActiveSeller()
+    && resource.data.sellerId == request.auth.uid
+    && request.resource.data.sellerId == resource.data.sellerId
+    && request.resource.data.status == resource.data.status
+    && request.resource.data.diff(resource.data)
+      .affectedKeys()
+      .hasOnly([
+        'name', 'description', 'category', 'subcategory',
+        'price', 'image', 'images', 'inventory',
+        'stock', 'updatedAt'
+      ]);
+
+
+  // Employees can update stock only on their own
+  // Furniture Studio products.
+  allow update: if isActiveEmployee()
+    && resource.data.ownerType == 'platform'
+    && resource.data.uploadedBy == request.auth.uid
+    && request.resource.data.ownerType == resource.data.ownerType
+    && request.resource.data.uploadedBy == resource.data.uploadedBy
+    && request.resource.data.status == resource.data.status
+    && request.resource.data.diff(resource.data)
+      .affectedKeys()
+      .hasOnly([
+        'stock', 'updatedAt'
+      ]);
+
+
+  // Admins and Super Admins can approve, edit, and manage all products.
+  allow update: if isAdminOrSuperAdmin();
+
+
+  // Employees cannot delete products.
+  // Sellers can delete only their own products.
+  // Admins can delete all products.
+  allow delete: if isAdminOrSuperAdmin()
+    || (
+      isActiveSeller()
+      && resource.data.sellerId == request.auth.uid
+    );
+}
+
+
+    // =====================================
+    // SELLER STORE SETTINGS
+    // =====================================
+
+    match /stores/{sellerId} {
+
+      allow get: if isActiveUser()
+        && userProfile().role == 'seller'
+        && request.auth.uid == sellerId;
+
+      allow create: if isActiveUser()
+        && userProfile().role == 'seller'
+        && request.auth.uid == sellerId
+        && request.resource.data.sellerId == request.auth.uid
+        && request.resource.data.keys().hasAll([
+          'sellerId', 'storeName', 'description',
+          'email', 'phone', 'location',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'sellerId', 'storeName', 'description',
+          'email', 'phone', 'location',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.storeName is string
+        && request.resource.data.description is string
+        && request.resource.data.email is string
+        && request.resource.data.phone is string
+        && request.resource.data.location is string
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isActiveUser()
+        && userProfile().role == 'seller'
+        && request.auth.uid == sellerId
+        && resource.data.sellerId == request.auth.uid
+        && request.resource.data.sellerId == resource.data.sellerId
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'storeName', 'description',
+            'email', 'phone', 'location',
+            'updatedAt'
+          ])
+        && request.resource.data.storeName is string
+        && request.resource.data.description is string
+        && request.resource.data.email is string
+        && request.resource.data.phone is string
+        && request.resource.data.location is string
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+
+    // =====================================
+    // CUSTOMER ORDERS
+    // =====================================
+
+    match /orders/{orderId} {
+
+      // Customers read their own orders.
+      // Admins can read all orders.
+      allow get, list: if (
+        signedIn()
+        && isActiveUser()
+        && resource.data.customerId == request.auth.uid
+      ) || isAdminOrSuperAdmin();
+
+      // Only active customers create their own orders.
+      allow create: if isActiveCustomer()
+        && request.resource.data.keys().hasAll([
+          'id', 'customerId', 'customerName',
+          'customerEmail', 'customerPhone',
+          'address', 'items', 'subtotal',
+          'deliveryFee', 'total', 'payment',
+          'paymentStatus', 'status', 'date',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id', 'customerId', 'customerName',
+          'customerEmail', 'customerPhone',
+          'address', 'deliveryInstructions',
+          'items', 'subtotal', 'deliveryFee',
+          'total', 'payment', 'paymentStatus',
+          'status', 'date', 'createdAt'
+        ])
+        && request.resource.data.id == orderId
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.customerName is string
+        && request.resource.data.customerEmail is string
+        && request.resource.data.customerPhone is string
+        && request.resource.data.address is string
+        && request.resource.data.items is list
+        && request.resource.data.subtotal is number
+        && request.resource.data.deliveryFee is number
+        && request.resource.data.total is number
+        && request.resource.data.payment is string
+        && request.resource.data.paymentStatus in [
+          'Pending', 'Not Processed'
+        ]
+        && request.resource.data.status == 'Processing'
+        && request.resource.data.date is string
+        && request.resource.data.createdAt == request.time;
+
+      // Only admins can update or delete parent orders.
+      allow update, delete: if isAdminOrSuperAdmin();
+    }
+
+
+    // =====================================
+    // SELLER-SPECIFIC ORDER ITEMS
+    // =====================================
+
+    match /sellerOrders/{sellerOrderId} {
+
+      // Customers read their own seller order items.
+      // Sellers read only their own assigned items.
+      // Admins read all seller order items.
+      allow get, list: if (
+        isActiveUser()
+        && (
+          resource.data.customerId == request.auth.uid
+          || (
+            isActiveSeller()
+            && resource.data.sellerId == request.auth.uid
+          )
+        )
+      ) || isAdminOrSuperAdmin();
+
+      // Customers create seller order items in the same
+      // atomic batch as the parent order.
+      allow create: if isActiveCustomer()
+        && request.resource.data.keys().hasAll([
+          'orderId', 'customerId', 'sellerId',
+          'productId', 'customer', 'customerEmail',
+          'customerPhone', 'address', 'product',
+          'image', 'date', 'amount', 'quantity',
+          'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'orderId', 'customerId', 'sellerId',
+          'productId', 'customer', 'customerEmail',
+          'customerPhone', 'address', 'product',
+          'image', 'date', 'amount', 'quantity',
+          'status', 'createdAt'
+        ])
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.sellerId is string
+        && request.resource.data.productId is string
+        && request.resource.data.orderId is string
+        && request.resource.data.customer is string
+        && request.resource.data.customerEmail is string
+        && request.resource.data.customerPhone is string
+        && request.resource.data.address is string
+        && request.resource.data.product is string
+        && request.resource.data.image is string
+        && request.resource.data.date is string
+        && request.resource.data.amount is number
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity > 0
+        && request.resource.data.status == 'Processing'
+        && request.resource.data.createdAt == request.time
+
+        // Verify the parent order created in this batch.
+        && getAfter(
+          /databases/$(database)/documents/orders/$(request.resource.data.orderId)
+        ).data.customerId == request.auth.uid
+
+        // Verify actual product ownership.
+        && get(
+          /databases/$(database)/documents/products/$(request.resource.data.productId)
+        ).data.sellerId == request.resource.data.sellerId
+
+        // Verify product approval.
+        && get(
+          /databases/$(database)/documents/products/$(request.resource.data.productId)
+        ).data.status == 'approved';
+
+      // Sellers can update only their own order item status.
+      allow update: if isActiveSeller()
+        && resource.data.sellerId == request.auth.uid
+        && request.resource.data.sellerId == resource.data.sellerId
+        && request.resource.data.productId == resource.data.productId
+        && request.resource.data.customerId == resource.data.customerId
+        && request.resource.data.orderId == resource.data.orderId
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status in [
+          'Processing', 'Shipped', 'Delivered', 'Cancelled'
+        ]
+        && request.resource.data.updatedAt == request.time;
+
+      // Administrators can manage seller order items.
+      allow update, delete: if isAdminOrSuperAdmin();
+    }
+
+
+    // =====================================
+    // DEFAULT DENY
+    // =====================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+  }
+}

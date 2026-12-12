@@ -80,17 +80,21 @@ export interface AdminStat {
 ========================================= */
 
 
+
 export interface AdminProduct {
   id: string
   name: string
   category: string
   seller: string
+  source: 'Seller' | 'Employee' | 'Unknown'
+  uploaderId?: string
   price: number
   stock?: number
   status: 'Pending' | 'Approved' | 'Rejected' | 'Suspended'
   image?: string
   featured?: boolean
 }
+
 
 /* =========================================
    SELLER MANAGEMENT TYPES
@@ -143,6 +147,7 @@ export interface AdminPayment {
 export type AdminUserRole =
   | 'Admin'
   | 'Super Admin'
+  | 'Customer'
   | 'Seller'
   | 'Employee'
   | 'Delivery'
