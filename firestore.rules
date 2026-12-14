@@ -55,9 +55,15 @@ service cloud.firestore {
     }
 
     function isActiveEmployee() {
-     return isActiveUser()
-    && userProfile().role == 'employee';
+      return isActiveUser()
+        && userProfile().role == 'employee';
     }
+
+    function isActiveDelivery() {
+      return isActiveUser()
+        && userProfile().role == 'delivery';
+    }
+
 
     // =====================================
     // USER PROFILES
@@ -100,6 +106,29 @@ service cloud.firestore {
           .affectedKeys()
           .hasOnly([
             'fullName', 'phone', 'photoURL', 'updatedAt'
+          ])
+        && request.resource.data.updatedAt == request.time;
+
+      // Delivery users can update their own personal,
+      // contact, address, vehicle, and emergency details.
+      allow update: if isActiveDelivery()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'fullName',
+            'phone',
+            'address',
+            'region',
+            'city',
+            'subCity',
+            'vehicleType',
+            'vehicleRegistration',
+            'vehicleModel',
+            'emergencyName',
+            'emergencyPhone',
+            'emergencyRelationship',
+            'updatedAt'
           ])
         && request.resource.data.updatedAt == request.time;
 
@@ -206,90 +235,84 @@ service cloud.firestore {
     // PRODUCTS
     // =====================================
 
-   
     match /products/{productId} {
 
-  // Approved products are public.
-  // Sellers can read their own products.
-  // Employees can read only their own Furniture Studio products.
-  // Admins can read all products.
-  allow read: if resource.data.status == 'approved'
-    || (
-      isActiveSeller()
-      && resource.data.sellerId == request.auth.uid
-    )
-    || (
-      isActiveEmployee()
-      && resource.data.ownerType == 'platform'
-      && resource.data.uploadedBy == request.auth.uid
-    )
-    || isAdminOrSuperAdmin();
+      // Approved products are public.
+      // Sellers can read their own products.
+      // Employees can read their own Furniture Studio products.
+      // Admins can read all products.
+      allow read: if resource.data.status == 'approved'
+        || (
+          isActiveSeller()
+          && resource.data.sellerId == request.auth.uid
+        )
+        || (
+          isActiveEmployee()
+          && resource.data.ownerType == 'platform'
+          && resource.data.uploadedBy == request.auth.uid
+        )
+        || isAdminOrSuperAdmin();
 
+      // Sellers create their own external products.
+      // Employees create Furniture Studio-owned products.
+      allow create: if (
+          isActiveSeller()
+          && request.resource.data.sellerId == request.auth.uid
+          && request.resource.data.status == 'pending'
+          && request.resource.data.name is string
+          && request.resource.data.price is number
+          && request.resource.data.image is string
+        )
+        || (
+          isActiveEmployee()
+          && request.resource.data.ownerType == 'platform'
+          && request.resource.data.uploadedBy == request.auth.uid
+          && !('sellerId' in request.resource.data)
+          && request.resource.data.status == 'pending'
+          && request.resource.data.name is string
+          && request.resource.data.price is number
+          && request.resource.data.image is string
+        );
 
-  // Sellers create their own external products.
-  // Employees create Furniture Studio-owned products.
-  allow create: if (
-      isActiveSeller()
-      && request.resource.data.sellerId == request.auth.uid
-      && request.resource.data.status == 'pending'
-      && request.resource.data.name is string
-      && request.resource.data.price is number
-      && request.resource.data.image is string
-    )
-    || (
-      isActiveEmployee()
-      && request.resource.data.ownerType == 'platform'
-      && request.resource.data.uploadedBy == request.auth.uid
-      && !('sellerId' in request.resource.data)
-      && request.resource.data.status == 'pending'
-      && request.resource.data.name is string
-      && request.resource.data.price is number
-      && request.resource.data.image is string
-    );
+      // Sellers can update permitted fields on their own products.
+      allow update: if isActiveSeller()
+        && resource.data.sellerId == request.auth.uid
+        && request.resource.data.sellerId == resource.data.sellerId
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'name', 'description', 'category', 'subcategory',
+            'price', 'image', 'images', 'inventory',
+            'stock', 'updatedAt'
+          ]);
 
+      // Employees can update stock only on their own
+      // Furniture Studio products.
+      allow update: if isActiveEmployee()
+        && resource.data.ownerType == 'platform'
+        && resource.data.uploadedBy == request.auth.uid
+        && request.resource.data.ownerType == resource.data.ownerType
+        && request.resource.data.uploadedBy == resource.data.uploadedBy
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'stock', 'updatedAt'
+          ]);
 
-  // Sellers can update permitted fields on their own products.
-  allow update: if isActiveSeller()
-    && resource.data.sellerId == request.auth.uid
-    && request.resource.data.sellerId == resource.data.sellerId
-    && request.resource.data.status == resource.data.status
-    && request.resource.data.diff(resource.data)
-      .affectedKeys()
-      .hasOnly([
-        'name', 'description', 'category', 'subcategory',
-        'price', 'image', 'images', 'inventory',
-        'stock', 'updatedAt'
-      ]);
+      // Admins and Super Admins can manage all products.
+      allow update: if isAdminOrSuperAdmin();
 
-
-  // Employees can update stock only on their own
-  // Furniture Studio products.
-  allow update: if isActiveEmployee()
-    && resource.data.ownerType == 'platform'
-    && resource.data.uploadedBy == request.auth.uid
-    && request.resource.data.ownerType == resource.data.ownerType
-    && request.resource.data.uploadedBy == resource.data.uploadedBy
-    && request.resource.data.status == resource.data.status
-    && request.resource.data.diff(resource.data)
-      .affectedKeys()
-      .hasOnly([
-        'stock', 'updatedAt'
-      ]);
-
-
-  // Admins and Super Admins can approve, edit, and manage all products.
-  allow update: if isAdminOrSuperAdmin();
-
-
-  // Employees cannot delete products.
-  // Sellers can delete only their own products.
-  // Admins can delete all products.
-  allow delete: if isAdminOrSuperAdmin()
-    || (
-      isActiveSeller()
-      && resource.data.sellerId == request.auth.uid
-    );
-}
+      // Employees cannot delete products.
+      // Sellers can delete only their own products.
+      // Admins can delete all products.
+      allow delete: if isAdminOrSuperAdmin()
+        || (
+          isActiveSeller()
+          && resource.data.sellerId == request.auth.uid
+        );
+    }
 
 
     // =====================================

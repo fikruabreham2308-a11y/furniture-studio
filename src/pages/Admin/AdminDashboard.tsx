@@ -3,7 +3,7 @@ import { useState } from 'react'
 import './AdminDashboard.css'
 
 import { useAuth } from '../../context/AuthContext'
-
+import DeliveryTaskAssignment from './sections/DeliveryTaskAssignment'
 import AdminSidebar from './components/AdminSidebar'
 import AdminHeader from './components/AdminHeader'
 import AdminOverview from './components/AdminOverview'
@@ -152,6 +152,8 @@ function AdminDashboard({ onLogout }: AdminDashboardProps) {
 
       case 'Admin Settings':
         return <AdminSettings />
+        case 'Delivery Task Assignment':
+       return <DeliveryTaskAssignment />
 
       default:
         return (

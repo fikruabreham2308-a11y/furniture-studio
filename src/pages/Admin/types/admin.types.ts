@@ -13,8 +13,8 @@ export type AdminSection =
   | 'Analytics & Reports'
   | 'User Management'
   | 'Super Admin'
+  | 'Delivery Task Assignment'
   | 'Admin Settings'
-
 /* =========================================
    ORDER TYPES
 ========================================= */

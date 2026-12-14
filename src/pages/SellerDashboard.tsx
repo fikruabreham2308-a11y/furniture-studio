@@ -59,6 +59,7 @@ import {
   deleteDoc,
   updateDoc,
   serverTimestamp,
+  onSnapshot,
 } from 'firebase/firestore'
 
 import { auth, db } from '../config/firebase'
@@ -276,8 +277,8 @@ function SellerDashboard() {
   }, [])
 
   // PRODUCT FORM
-  const [formData, setFormData] =
-    useState<ProductFormData>(initialFormData)
+  const [formData , setFormData] =
+  useState<ProductFormData>(initialFormData)
   const [imageName, setImageName] = useState('')
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null)
   const [formError, setFormError] = useState('')
@@ -292,39 +293,47 @@ function SellerDashboard() {
   const [orderStatusFilter, setOrderStatusFilter] = useState('All')
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
 
-  // LOAD SELLER ORDERS FROM FIRESTORE
+  // STORE SETTINGS STATE
+  const [storeForm, setStoreForm] = useState<StoreForm>(() => ({
+    ...initialStoreForm,
+    email: auth.currentUser?.email ?? '',
+  }))
+  const [storeSaved, setStoreSaved] = useState(false)
+  const [storeError, setStoreError] = useState('')
+  const [loadingStore, setLoadingStore] = useState(true)
+  const [savingStore, setSavingStore] = useState(false)
+
+  // LOAD SELLER ORDERS FROM FIRESTORE IN REAL TIME
   useEffect(() => {
-    let isMounted = true
+    const currentUser = auth.currentUser
 
-    const loadSellerOrders = async () => {
-      const currentUser = auth.currentUser
+    if (!currentUser) {
+      setOrders([])
+      setOrdersError('Please sign in again to load your orders.')
+      setLoadingOrders(false)
+      return
+    }
 
-      if (!currentUser) {
-        setOrdersError('Please sign in again to load your orders.')
-        setLoadingOrders(false)
-        return
-      }
+    setLoadingOrders(true)
+    setOrdersError('')
 
-      try {
-        setLoadingOrders(true)
-        setOrdersError('')
+    const ordersQuery = query(
+      collection(db, 'sellerOrders'),
+      where('sellerId', '==', currentUser.uid)
+    )
 
-        const ordersQuery = query(
-          collection(db, 'sellerOrders'),
-          where('sellerId', '==', currentUser.uid)
-        )
-
-        const snapshot = await getDocs(ordersQuery)
+    const unsubscribe = onSnapshot(
+      ordersQuery,
+      (snapshot) => {
+        const validStatuses: OrderStatus[] = [
+          'Processing',
+          'Shipped',
+          'Delivered',
+          'Cancelled',
+        ]
 
         const loadedOrders: SellerOrder[] = snapshot.docs.map((item) => {
           const data = item.data()
-
-          const validStatuses: OrderStatus[] = [
-            'Processing',
-            'Shipped',
-            'Delivered',
-            'Cancelled',
-          ]
 
           const status = validStatuses.includes(data.status)
             ? (data.status as OrderStatus)
@@ -346,57 +355,39 @@ function SellerDashboard() {
           }
         })
 
-        if (isMounted) {
-          setOrders(loadedOrders)
-        }
-      } catch (error) {
-        console.error('Failed to load seller orders:', error)
-
-        if (isMounted) {
-          setOrdersError('Unable to load your orders. Please try again.')
-        }
-      } finally {
-        if (isMounted) {
-          setLoadingOrders(false)
-        }
+        setOrders(loadedOrders)
+        setLoadingOrders(false)
+        setOrdersError('')
+      },
+      (error) => {
+        console.error('Failed to listen to seller orders:', error)
+        setOrdersError('Unable to load your orders. Please try again.')
+        setLoadingOrders(false)
       }
-    }
-
-    void loadSellerOrders()
+    )
 
     return () => {
-      isMounted = false
+      unsubscribe()
     }
   }, [])
 
-  // STORE SETTINGS
-  const [storeForm, setStoreForm] = useState<StoreForm>(initialStoreForm)
-  const [storeSaved, setStoreSaved] = useState(false)
-  const [savingStore, setSavingStore] = useState(false)
-  const [loadingStore, setLoadingStore] = useState(true)
-  const [storeError, setStoreError] = useState('')
-
-  // LOAD STORE SETTINGS FROM FIRESTORE
+  // LOAD SELLER STORE SETTINGS FROM FIRESTORE
   useEffect(() => {
+    const currentUser = auth.currentUser
+
+    if (!currentUser) {
+      setLoadingStore(false)
+      return
+    }
+
     let isMounted = true
+    setLoadingStore(true)
 
-    const loadStoreSettings = async () => {
-      const currentUser = auth.currentUser
-
-      if (!currentUser) {
-        if (isMounted) {
-          setStoreError('Please sign in again to load your store settings.')
-          setLoadingStore(false)
-        }
-        return
-      }
-
+    const loadStore = async () => {
       try {
-        setLoadingStore(true)
-        setStoreError('')
-
-        const storeRef = doc(db, 'stores', currentUser.uid)
-        const storeSnapshot = await getDoc(storeRef)
+        const storeSnapshot = await getDoc(
+          doc(db, 'stores', currentUser.uid)
+        )
 
         if (!isMounted) return
 
@@ -420,11 +411,7 @@ function SellerDashboard() {
         console.error('Failed to load store settings:', error)
 
         if (isMounted) {
-          setStoreError(
-            error instanceof Error
-              ? error.message
-              : 'Unable to load store settings.'
-          )
+          setStoreError('Unable to load your store settings.')
         }
       } finally {
         if (isMounted) {
@@ -433,7 +420,7 @@ function SellerDashboard() {
       }
     }
 
-    void loadStoreSettings()
+    void loadStore()
 
     return () => {
       isMounted = false

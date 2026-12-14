@@ -1,5 +1,14 @@
 
-import { useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+
+import {
+  doc,
+  serverTimestamp,
+  updateDoc,
+} from 'firebase/firestore'
+
+import { db } from '../../../config/firebase'
+import { useAuth } from '../../../context/AuthContext'
 
 import {
   UserRound,
@@ -37,7 +46,7 @@ interface DeliveryProfileData {
   subCity: string
   joinedDate: string
   employmentType: string
-  accountStatus: 'Active' | 'Inactive'
+  accountStatus: string
   vehicleType: string
   vehicleRegistration: string
   vehicleModel: string
@@ -46,35 +55,183 @@ interface DeliveryProfileData {
   emergencyRelationship: string
 }
 
-const initialProfile: DeliveryProfileData = {
-  fullName: 'Delivery User',
-  employeeId: 'DEL-2026-001',
-  email: 'delivery@furniturestudio.com',
-  phone: '+251 911 234 567',
-  address: 'Bole, Addis Ababa',
-  region: 'Addis Ababa',
-  city: 'Addis Ababa',
-  subCity: 'Bole',
-  joinedDate: 'January 15, 2026',
-  employmentType: 'Full Time',
-  accountStatus: 'Active',
-  vehicleType: 'Motorcycle',
-  vehicleRegistration: 'AA-12345',
-  vehicleModel: 'Bajaj Boxer',
-  emergencyName: 'Abebe Bekele',
-  emergencyPhone: '+251 912 345 678',
-  emergencyRelationship: 'Brother',
+// =====================================
+// EMPTY PROFILE
+// =====================================
+
+const emptyProfile: DeliveryProfileData = {
+  fullName: '',
+  employeeId: '',
+  email: '',
+  phone: '',
+  address: '',
+  region: '',
+  city: '',
+  subCity: '',
+  joinedDate: 'Not available',
+  employmentType: 'Not assigned',
+  accountStatus: 'Unknown',
+  vehicleType: '',
+  vehicleRegistration: '',
+  vehicleModel: '',
+  emergencyName: '',
+  emergencyPhone: '',
+  emergencyRelationship: '',
 }
 
+// =====================================
+// SAFE FIRESTORE VALUE CONVERSION
+// =====================================
+
+const getText = (value: unknown): string => {
+  if (value === null || value === undefined) {
+    return ''
+  }
+
+  return String(value)
+}
+
+// =====================================
+// FORMAT FIRESTORE JOINED DATE
+// =====================================
+
+const formatJoinedDate = (value: unknown): string => {
+  if (!value) {
+    return 'Not available'
+  }
+
+  let date: Date
+
+  if (value instanceof Date) {
+    date = value
+  } else if (
+    typeof value === 'object' &&
+    value !== null &&
+    'toDate' in value &&
+    typeof value.toDate === 'function'
+  ) {
+    date = value.toDate()
+  } else if (
+    typeof value === 'string' ||
+    typeof value === 'number'
+  ) {
+    date = new Date(value)
+  } else {
+    return 'Not available'
+  }
+
+  if (Number.isNaN(date.getTime())) {
+    return 'Not available'
+  }
+
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  })
+}
+
+// =====================================
+// FORMAT ACCOUNT STATUS
+// =====================================
+
+const formatStatus = (value: unknown): string => {
+  const status = getText(value)
+
+  if (!status) {
+    return 'Unknown'
+  }
+
+  return status.charAt(0).toUpperCase() + status.slice(1)
+}
+
+// =====================================
+// DELIVERY PROFILE COMPONENT
+// =====================================
+
 function DeliveryProfile() {
+  const {
+    firebaseUser,
+    profile: authProfile,
+    refreshProfile,
+  } = useAuth()
+
   const [profile, setProfile] =
-    useState<DeliveryProfileData>(initialProfile)
+    useState<DeliveryProfileData>(emptyProfile)
 
   const [formData, setFormData] =
-    useState<DeliveryProfileData>(initialProfile)
+    useState<DeliveryProfileData>(emptyProfile)
 
   const [isEditing, setIsEditing] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+
   const [saveMessage, setSaveMessage] = useState('')
+  const [saveError, setSaveError] = useState('')
+
+  // =====================================
+  // LOAD PROFILE FROM AUTH CONTEXT
+  // =====================================
+
+  useEffect(() => {
+    if (!authProfile) {
+      return
+    }
+
+    const data = authProfile as unknown as Record<string, unknown>
+
+    const loadedProfile: DeliveryProfileData = {
+      fullName:
+        getText(data.fullName) ||
+        firebaseUser?.displayName ||
+        '',
+
+      employeeId: getText(data.employeeId),
+
+      email:
+        firebaseUser?.email ||
+        authProfile.email ||
+        '',
+
+      phone: getText(data.phone),
+
+      address: getText(data.address),
+
+      region: getText(data.region),
+
+      city: getText(data.city),
+
+      subCity: getText(data.subCity),
+
+      joinedDate: formatJoinedDate(data.createdAt),
+
+      employmentType:
+        getText(data.employmentType) || 'Not assigned',
+
+      accountStatus: formatStatus(data.status),
+
+      vehicleType: getText(data.vehicleType),
+
+      vehicleRegistration: getText(data.vehicleRegistration),
+
+      vehicleModel: getText(data.vehicleModel),
+
+      emergencyName: getText(data.emergencyName),
+
+      emergencyPhone: getText(data.emergencyPhone),
+
+      emergencyRelationship: getText(data.emergencyRelationship),
+    }
+
+    setProfile(loadedProfile)
+
+    if (!isEditing) {
+      setFormData(loadedProfile)
+    }
+  }, [authProfile, firebaseUser, isEditing])
+
+  // =====================================
+  // UPDATE FORM FIELDS
+  // =====================================
 
   const updateField = (
     field: keyof DeliveryProfileData,
@@ -86,37 +243,122 @@ function DeliveryProfile() {
     }))
   }
 
-  const handleEdit = () => {
-    setFormData(profile)
-    setSaveMessage('')
-    setIsEditing(true)
-  }
+  // =====================================
+  // GET PROFILE INITIALS
+  // =====================================
 
-  const handleCancel = () => {
-    setFormData(profile)
-    setIsEditing(false)
-    setSaveMessage('')
-  }
+  const getInitials = (name: string) => {
+    if (!name.trim()) {
+      return 'DP'
+    }
 
-  const handleSave = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-
-    setProfile(formData)
-    setIsEditing(false)
-    setSaveMessage('Your profile changes have been saved in this session.')
-
-    window.setTimeout(() => {
-      setSaveMessage('')
-    }, 3500)
-  }
-
-  const getInitials = (name: string) =>
-    name
+    return name
       .trim()
       .split(/\s+/)
       .slice(0, 2)
       .map((part) => part.charAt(0).toUpperCase())
       .join('')
+  }
+
+  // =====================================
+  // EDIT PROFILE
+  // =====================================
+
+  const handleEdit = () => {
+    setFormData(profile)
+    setSaveMessage('')
+    setSaveError('')
+    setIsEditing(true)
+  }
+
+  // =====================================
+  // CANCEL EDITING
+  // =====================================
+
+  const handleCancel = () => {
+    setFormData(profile)
+    setIsEditing(false)
+    setSaveMessage('')
+    setSaveError('')
+  }
+
+  // =====================================
+  // SAVE PROFILE TO FIRESTORE
+  // =====================================
+
+  const handleSave = async (
+    event: FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault()
+
+    if (!firebaseUser || !authProfile) {
+      setSaveError(
+        'Please sign in again before saving your profile.',
+      )
+      return
+    }
+
+    if (authProfile.role !== 'delivery') {
+      setSaveError(
+        'Only delivery personnel can update this profile.',
+      )
+      return
+    }
+
+    setIsSaving(true)
+    setSaveMessage('')
+    setSaveError('')
+
+    try {
+      const userRef = doc(db, 'users', firebaseUser.uid)
+
+      await updateDoc(userRef, {
+        fullName: formData.fullName.trim(),
+        phone: formData.phone.trim(),
+
+        address: formData.address.trim(),
+        region: formData.region.trim(),
+        city: formData.city.trim(),
+        subCity: formData.subCity.trim(),
+
+        vehicleType: formData.vehicleType,
+        vehicleRegistration:
+          formData.vehicleRegistration.trim(),
+        vehicleModel: formData.vehicleModel.trim(),
+
+        emergencyName: formData.emergencyName.trim(),
+        emergencyPhone: formData.emergencyPhone.trim(),
+        emergencyRelationship:
+          formData.emergencyRelationship.trim(),
+
+        updatedAt: serverTimestamp(),
+      })
+
+      // Refresh the user's Firestore profile.
+      await refreshProfile()
+
+      setIsEditing(false)
+
+      setSaveMessage(
+        'Your profile has been successfully saved to Firebase.',
+      )
+    } catch (error) {
+      console.error(
+        'Failed to save delivery profile:',
+        error,
+      )
+
+      setSaveError(
+        'Unable to save your profile. Please check your connection and try again.',
+      )
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  // =====================================
+  // RENDER PROFILE
+  // =====================================
 
   return (
     <section className="delivery-profile-section">
@@ -158,6 +400,17 @@ function DeliveryProfile() {
         </div>
       )}
 
+      {/* ERROR MESSAGE */}
+      {saveError && (
+        <div
+          className="delivery-profile-success"
+          role="alert"
+        >
+          <AlertCircle size={18} />
+          <span>{saveError}</span>
+        </div>
+      )}
+
       {/* PROFILE HERO */}
       <div className="delivery-profile-hero">
 
@@ -169,7 +422,8 @@ function DeliveryProfile() {
           </div>
 
           <div className="delivery-profile-identity">
-            <h3>{profile.fullName}</h3>
+            <h3>{profile.fullName || 'Delivery Personnel'}</h3>
+
             <p>
               <Bike size={15} />
               Delivery Personnel
@@ -178,10 +432,16 @@ function DeliveryProfile() {
             <div className="delivery-profile-identity-tags">
               <span>
                 <BadgeCheck size={13} />
-                {profile.employeeId}
+                {profile.employeeId || 'Not assigned'}
               </span>
 
-              <span className="delivery-profile-active-tag">
+              <span
+                className={
+                  profile.accountStatus.toLowerCase() === 'active'
+                    ? 'delivery-profile-active-tag'
+                    : ''
+                }
+              >
                 <span />
                 {profile.accountStatus}
               </span>
@@ -243,7 +503,11 @@ function DeliveryProfile() {
                 <input
                   id="delivery-full-name"
                   type="text"
-                  value={isEditing ? formData.fullName : profile.fullName}
+                  value={
+                    isEditing
+                      ? formData.fullName
+                      : profile.fullName
+                  }
                   onChange={(event) =>
                     updateField('fullName', event.target.value)
                   }
@@ -262,7 +526,7 @@ function DeliveryProfile() {
                 <input
                   id="delivery-employee-id"
                   type="text"
-                  value={profile.employeeId}
+                  value={profile.employeeId || 'Not assigned'}
                   disabled
                 />
               </div>
@@ -279,12 +543,8 @@ function DeliveryProfile() {
                 <input
                   id="delivery-email"
                   type="email"
-                  value={isEditing ? formData.email : profile.email}
-                  onChange={(event) =>
-                    updateField('email', event.target.value)
-                  }
-                  disabled={!isEditing}
-                  required
+                  value={profile.email}
+                  disabled
                 />
               </div>
             </div>
@@ -298,7 +558,11 @@ function DeliveryProfile() {
                 <input
                   id="delivery-phone"
                   type="tel"
-                  value={isEditing ? formData.phone : profile.phone}
+                  value={
+                    isEditing
+                      ? formData.phone
+                      : profile.phone
+                  }
                   onChange={(event) =>
                     updateField('phone', event.target.value)
                   }
@@ -343,7 +607,11 @@ function DeliveryProfile() {
                 <input
                   id="delivery-region"
                   type="text"
-                  value={isEditing ? formData.region : profile.region}
+                  value={
+                    isEditing
+                      ? formData.region
+                      : profile.region
+                  }
                   onChange={(event) =>
                     updateField('region', event.target.value)
                   }
@@ -362,7 +630,11 @@ function DeliveryProfile() {
                 <input
                   id="delivery-city"
                   type="text"
-                  value={isEditing ? formData.city : profile.city}
+                  value={
+                    isEditing
+                      ? formData.city
+                      : profile.city
+                  }
                   onChange={(event) =>
                     updateField('city', event.target.value)
                   }
@@ -381,7 +653,11 @@ function DeliveryProfile() {
                 <input
                   id="delivery-subcity"
                   type="text"
-                  value={isEditing ? formData.subCity : profile.subCity}
+                  value={
+                    isEditing
+                      ? formData.subCity
+                      : profile.subCity
+                  }
                   onChange={(event) =>
                     updateField('subCity', event.target.value)
                   }
@@ -400,7 +676,11 @@ function DeliveryProfile() {
                 <input
                   id="delivery-address"
                   type="text"
-                  value={isEditing ? formData.address : profile.address}
+                  value={
+                    isEditing
+                      ? formData.address
+                      : profile.address
+                  }
                   onChange={(event) =>
                     updateField('address', event.target.value)
                   }
@@ -444,12 +724,17 @@ function DeliveryProfile() {
 
                 <select
                   id="delivery-vehicle-type"
-                  value={isEditing ? formData.vehicleType : profile.vehicleType}
+                  value={
+                    isEditing
+                      ? formData.vehicleType
+                      : profile.vehicleType
+                  }
                   onChange={(event) =>
                     updateField('vehicleType', event.target.value)
                   }
                   disabled={!isEditing}
                 >
+                  <option value="">Select Vehicle Type</option>
                   <option value="Motorcycle">Motorcycle</option>
                   <option value="Bicycle">Bicycle</option>
                   <option value="Car">Car</option>
@@ -470,13 +755,14 @@ function DeliveryProfile() {
                   id="delivery-vehicle-model"
                   type="text"
                   value={
-                    isEditing ? formData.vehicleModel : profile.vehicleModel
+                    isEditing
+                      ? formData.vehicleModel
+                      : profile.vehicleModel
                   }
                   onChange={(event) =>
                     updateField('vehicleModel', event.target.value)
                   }
                   disabled={!isEditing}
-                  required
                 />
               </div>
             </div>
@@ -498,10 +784,12 @@ function DeliveryProfile() {
                       : profile.vehicleRegistration
                   }
                   onChange={(event) =>
-                    updateField('vehicleRegistration', event.target.value)
+                    updateField(
+                      'vehicleRegistration',
+                      event.target.value,
+                    )
                   }
                   disabled={!isEditing}
-                  required
                 />
               </div>
             </div>
@@ -560,7 +848,6 @@ function DeliveryProfile() {
                     updateField('emergencyName', event.target.value)
                   }
                   disabled={!isEditing}
-                  required
                 />
               </div>
             </div>
@@ -585,7 +872,6 @@ function DeliveryProfile() {
                     updateField('emergencyPhone', event.target.value)
                   }
                   disabled={!isEditing}
-                  required
                 />
               </div>
             </div>
@@ -607,10 +893,12 @@ function DeliveryProfile() {
                       : profile.emergencyRelationship
                   }
                   onChange={(event) =>
-                    updateField('emergencyRelationship', event.target.value)
+                    updateField(
+                      'emergencyRelationship',
+                      event.target.value,
+                    )
                   }
                   disabled={!isEditing}
-                  required
                 />
               </div>
             </div>
@@ -691,8 +979,10 @@ function DeliveryProfile() {
 
           <div className="delivery-profile-security-note">
             <ShieldCheck size={17} />
+
             <div>
               <strong>Protected Account Information</strong>
+
               <p>
                 Employee ID, account status, employment type and joined date
                 are managed by Super Admin. Contact your administrator if
@@ -711,6 +1001,7 @@ function DeliveryProfile() {
               type="button"
               className="delivery-profile-cancel-btn"
               onClick={handleCancel}
+              disabled={isSaving}
             >
               <X size={16} />
               Cancel
@@ -719,9 +1010,10 @@ function DeliveryProfile() {
             <button
               type="submit"
               className="delivery-profile-save-btn"
+              disabled={isSaving}
             >
               <Save size={16} />
-              Save Changes
+              {isSaving ? 'Saving...' : 'Save Changes'}
             </button>
 
           </div>
@@ -732,6 +1024,7 @@ function DeliveryProfile() {
       {/* FOOTER NOTE */}
       <div className="delivery-profile-footer-note">
         <ShieldCheck size={16} />
+
         <span>
           Your personal information should only be accessible to authorized
           Furniture Studio administrators.

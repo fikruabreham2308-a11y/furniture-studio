@@ -22,6 +22,10 @@ import {
   onSnapshot,
   serverTimestamp,
   updateDoc,
+  getDocs,
+  query,
+  where,
+  writeBatch,
 } from 'firebase/firestore'
 
 import { db } from '../../../config/firebase'
@@ -194,7 +198,9 @@ function OrdersManagement() {
       },
       (error) => {
         console.error('Error loading customer orders:', error)
-        setLoadError('Unable to load orders. Please check your connection and permissions.')
+        setLoadError(
+          'Unable to load orders. Please check your connection and permissions.',
+        )
         setLoading(false)
       },
     )
@@ -238,18 +244,46 @@ function OrdersManagement() {
     (order) => order.status === 'Delivered',
   ).length
 
-  // Save order and payment status changes to Firestore.
+  // Save order changes and synchronize seller order statuses.
   const updateOrder = async (
     orderId: string,
     changes: Partial<Pick<Order, 'status' | 'paymentStatus'>>,
+    sellerOrderId?: string,
   ) => {
     try {
       const orderRef = doc(db, 'orders', orderId)
 
-      await updateDoc(orderRef, {
-        ...changes,
-        updatedAt: serverTimestamp(),
-      })
+      // Synchronize the parent order and its seller orders.
+      if (changes.status && sellerOrderId) {
+        const sellerOrdersQuery = query(
+          collection(db, 'sellerOrders'),
+          where('orderId', '==', sellerOrderId),
+        )
+
+        const sellerOrdersSnapshot = await getDocs(sellerOrdersQuery)
+
+        const batch = writeBatch(db)
+
+        batch.update(orderRef, {
+          ...changes,
+          updatedAt: serverTimestamp(),
+        })
+
+        sellerOrdersSnapshot.docs.forEach((sellerOrder) => {
+          batch.update(sellerOrder.ref, {
+            status: changes.status,
+            updatedAt: serverTimestamp(),
+          })
+        })
+
+        await batch.commit()
+      } else {
+        // Payment status changes affect only the main customer order.
+        await updateDoc(orderRef, {
+          ...changes,
+          updatedAt: serverTimestamp(),
+        })
+      }
 
       setLoadError('')
     } catch (error) {
@@ -267,7 +301,11 @@ function OrdersManagement() {
 
     if (!confirmed) return
 
-    void updateOrder(order.firestoreId, { status: 'Cancelled' })
+    void updateOrder(
+      order.firestoreId,
+      { status: 'Cancelled' },
+      order.id,
+    )
   }
 
   const getNextStatus = (status: OrderStatus): OrderStatus | null => {
@@ -470,9 +508,11 @@ function OrdersManagement() {
                               const nextStatus = getNextStatus(order.status)
 
                               if (nextStatus) {
-                                void updateOrder(order.firestoreId, {
-                                  status: nextStatus,
-                                })
+                                void updateOrder(
+                                  order.firestoreId,
+                                  { status: nextStatus },
+                                  order.id,
+                                )
                               }
                             }}
                           >
@@ -612,9 +652,13 @@ function OrdersManagement() {
                 <select
                   value={selectedOrder.status}
                   onChange={(event) =>
-                    void updateOrder(selectedOrder.firestoreId, {
-                      status: event.target.value as OrderStatus,
-                    })
+                    void updateOrder(
+                      selectedOrder.firestoreId,
+                      {
+                        status: event.target.value as OrderStatus,
+                      },
+                      selectedOrder.id,
+                    )
                   }
                 >
                   {orderStatuses.map((status) => (
