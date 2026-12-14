@@ -66,6 +66,16 @@ interface Order {
   status: OrderStatus
 }
 
+interface DeliveryAssignment {
+  id: string
+  orderId: string
+  deliveryAgentName: string
+  deliveryAgentPhone: string
+  status: string
+  productName: string
+  sourceType: string
+}
+
 const orderStatuses: OrderStatus[] = [
   'Pending',
   'Processing',
@@ -134,6 +144,10 @@ function mapFirestoreOrder(
 
 function OrdersManagement() {
   const [orders, setOrders] = useState<Order[]>([])
+  const [deliveryAssignments, setDeliveryAssignments] = useState<
+    DeliveryAssignment[]
+  >([])
+
   const [searchTerm, setSearchTerm] = useState('')
   const [activeFilter, setActiveFilter] = useState<OrderFilter>('All')
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
@@ -208,6 +222,51 @@ function OrdersManagement() {
     return () => unsubscribe()
   }, [])
 
+  // Listen to delivery assignments in real time.
+  useEffect(() => {
+    const unsubscribe = onSnapshot(
+      collection(db, 'deliveryAssignments'),
+      (snapshot) => {
+        const assignments: DeliveryAssignment[] = snapshot.docs.map(
+          (assignmentDocument) => {
+            const data = assignmentDocument.data()
+
+            return {
+              id: assignmentDocument.id,
+              orderId: String(data.orderId ?? ''),
+              deliveryAgentName: String(
+                data.deliveryAgentName ?? 'Not assigned',
+              ),
+              deliveryAgentPhone: String(
+                data.deliveryAgentPhone ?? '',
+              ),
+              status: String(data.status ?? 'Assigned'),
+              productName: String(
+                data.productName ?? 'Furniture Product',
+              ),
+              sourceType: String(data.sourceType ?? ''),
+            }
+          },
+        )
+
+        setDeliveryAssignments(assignments)
+      },
+      (error) => {
+        console.error('Error loading delivery assignments:', error)
+        setLoadError('Unable to load delivery progress.')
+      },
+    )
+
+    return () => unsubscribe()
+  }, [])
+
+  // Get assignments belonging to a particular customer order.
+  const getOrderAssignments = (orderId: string) => {
+    return deliveryAssignments.filter(
+      (assignment) => assignment.orderId === orderId,
+    )
+  }
+
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
       const searchContent = [
@@ -219,7 +278,9 @@ function OrdersManagement() {
         .join(' ')
         .toLowerCase()
 
-      const matchesSearch = searchContent.includes(searchTerm.toLowerCase())
+      const matchesSearch = searchContent.includes(
+        searchTerm.toLowerCase(),
+      )
 
       const matchesStatus =
         activeFilter === 'All' || order.status === activeFilter
@@ -433,6 +494,7 @@ function OrdersManagement() {
                 <th>Total Amount</th>
                 <th>Payment</th>
                 <th>Order Status</th>
+                <th>Delivery Progress</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -440,93 +502,117 @@ function OrdersManagement() {
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={8} className="orders-empty">
+                  <td colSpan={9} className="orders-empty">
                     Loading customer orders...
                   </td>
                 </tr>
               )}
 
-              {!loading && filteredOrders.map((order) => (
-                <tr key={order.firestoreId}>
-                  <td>
-                    <strong className="order-id">{order.id}</strong>
-                  </td>
+              {!loading && filteredOrders.map((order) => {
+                const assignments = getOrderAssignments(order.id)
 
-                  <td>
-                    <div className="order-customer-cell">
-                      <strong>{order.customer}</strong>
-                      <span>{order.email}</span>
-                    </div>
-                  </td>
+                return (
+                  <tr key={order.firestoreId}>
+                    <td>
+                      <strong className="order-id">{order.id}</strong>
+                    </td>
 
-                  <td>{order.date}</td>
+                    <td>
+                      <div className="order-customer-cell">
+                        <strong>{order.customer}</strong>
+                        <span>{order.email}</span>
+                      </div>
+                    </td>
 
-                  <td>
-                    {order.items.reduce(
-                      (sum, item) => sum + item.quantity,
-                      0,
-                    )}{' '}
-                    items
-                  </td>
+                    <td>{order.date}</td>
 
-                  <td className="order-total">
-                    {formatCurrency(order.total)}
-                  </td>
+                    <td>
+                      {order.items.reduce(
+                        (sum, item) => sum + item.quantity,
+                        0,
+                      )}{' '}
+                      items
+                    </td>
 
-                  <td>
-                    <span
-                      className={`payment-status ${order.paymentStatus.toLowerCase()}`}
-                    >
-                      {order.paymentStatus}
-                    </span>
-                  </td>
+                    <td className="order-total">
+                      {formatCurrency(order.total)}
+                    </td>
 
-                  <td>
-                    <span
-                      className={`order-status ${order.status.toLowerCase()}`}
-                    >
-                      {order.status}
-                    </span>
-                  </td>
-
-                  <td>
-                    <div className="order-actions">
-                      <button
-                        type="button"
-                        title="View order details"
-                        onClick={() => setSelectedOrder(order)}
+                    <td>
+                      <span
+                        className={`payment-status ${order.paymentStatus.toLowerCase()}`}
                       >
-                        <Eye size={17} />
-                      </button>
+                        {order.paymentStatus}
+                      </span>
+                    </td>
 
-                      {order.status !== 'Delivered' &&
-                        order.status !== 'Cancelled' && (
-                          <button
-                            type="button"
-                            title="Advance order status"
-                            onClick={() => {
-                              const nextStatus = getNextStatus(order.status)
+                    <td>
+                      <span
+                        className={`order-status ${order.status.toLowerCase()}`}
+                      >
+                        {order.status}
+                      </span>
+                    </td>
 
-                              if (nextStatus) {
-                                void updateOrder(
-                                  order.firestoreId,
-                                  { status: nextStatus },
-                                  order.id,
-                                )
-                              }
-                            }}
-                          >
-                            <Truck size={17} />
-                          </button>
-                        )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    {/* Delivery assignment status */}
+                    <td>
+                      {assignments.length === 0 ? (
+                        <span className="admin-delivery-unassigned">
+                          Not assigned
+                        </span>
+                      ) : (
+                        <div className="admin-delivery-progress">
+                          {assignments.map((assignment) => (
+                            <div key={assignment.id}>
+                              <strong>{assignment.status}</strong>
+                              <small>
+                                {assignment.deliveryAgentName}
+                              </small>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </td>
+
+                    <td>
+                      <div className="order-actions">
+                        <button
+                          type="button"
+                          title="View order details"
+                          onClick={() => setSelectedOrder(order)}
+                        >
+                          <Eye size={17} />
+                        </button>
+
+                        {order.status !== 'Delivered' &&
+                          order.status !== 'Cancelled' && (
+                            <button
+                              type="button"
+                              title="Advance order status"
+                              onClick={() => {
+                                const nextStatus = getNextStatus(order.status)
+
+                                if (nextStatus) {
+                                  void updateOrder(
+                                    order.firestoreId,
+                                    { status: nextStatus },
+                                    order.id,
+                                  )
+                                }
+                              }}
+                            >
+                              <Truck size={17} />
+                            </button>
+                          )}
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
 
               {!loading && filteredOrders.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="orders-empty">
+                  <td colSpan={9} className="orders-empty">
                     No orders found. Try another search or filter.
                   </td>
                 </tr>
@@ -668,6 +754,39 @@ function OrdersManagement() {
                   ))}
                 </select>
               </div>
+            </div>
+
+            {/* Delivery agent progress */}
+            <div className="order-detail-section order-detail-delivery">
+              <h4>Delivery Agent Progress</h4>
+
+              {getOrderAssignments(selectedOrder.id).length === 0 ? (
+                <p>No delivery agent has been assigned yet.</p>
+              ) : (
+                getOrderAssignments(selectedOrder.id).map((assignment) => (
+                  <div
+                    className="order-detail-line"
+                    key={assignment.id}
+                  >
+                    <span>
+                      <Truck size={17} />
+                      {assignment.productName}
+                    </span>
+
+                    <div className="order-delivery-agent-info">
+                      <strong>{assignment.deliveryAgentName}</strong>
+
+                      {assignment.deliveryAgentPhone && (
+                        <p>{assignment.deliveryAgentPhone}</p>
+                      )}
+
+                      <strong className="order-delivery-agent-status">
+                        {assignment.status}
+                      </strong>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
 
             {/* Modal buttons */}

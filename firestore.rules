@@ -109,8 +109,7 @@ service cloud.firestore {
           ])
         && request.resource.data.updatedAt == request.time;
 
-      // Delivery users can update their own personal,
-      // contact, address, vehicle, and emergency details.
+      // Delivery users can update their own personal details.
       allow update: if isActiveDelivery()
         && request.auth.uid == userId
         && request.resource.data.diff(resource.data)
@@ -167,7 +166,6 @@ service cloud.firestore {
         ]
         && request.resource.data.updatedAt == request.time;
 
-      // Account deletion is handled by a trusted backend.
       allow delete: if false;
     }
 
@@ -237,10 +235,6 @@ service cloud.firestore {
 
     match /products/{productId} {
 
-      // Approved products are public.
-      // Sellers can read their own products.
-      // Employees can read their own Furniture Studio products.
-      // Admins can read all products.
       allow read: if resource.data.status == 'approved'
         || (
           isActiveSeller()
@@ -254,7 +248,7 @@ service cloud.firestore {
         || isAdminOrSuperAdmin();
 
       // Sellers create their own external products.
-      // Employees create Furniture Studio-owned products.
+      // Employees create Furniture Studio products.
       allow create: if (
           isActiveSeller()
           && request.resource.data.sellerId == request.auth.uid
@@ -274,7 +268,7 @@ service cloud.firestore {
           && request.resource.data.image is string
         );
 
-      // Sellers can update permitted fields on their own products.
+      // Sellers update their own permitted product fields.
       allow update: if isActiveSeller()
         && resource.data.sellerId == request.auth.uid
         && request.resource.data.sellerId == resource.data.sellerId
@@ -287,8 +281,7 @@ service cloud.firestore {
             'stock', 'updatedAt'
           ]);
 
-      // Employees can update stock only on their own
-      // Furniture Studio products.
+      // Employees update stock on their own platform products.
       allow update: if isActiveEmployee()
         && resource.data.ownerType == 'platform'
         && resource.data.uploadedBy == request.auth.uid
@@ -301,12 +294,9 @@ service cloud.firestore {
             'stock', 'updatedAt'
           ]);
 
-      // Admins and Super Admins can manage all products.
+      // Admins can manage all products.
       allow update: if isAdminOrSuperAdmin();
 
-      // Employees cannot delete products.
-      // Sellers can delete only their own products.
-      // Admins can delete all products.
       allow delete: if isAdminOrSuperAdmin()
         || (
           isActiveSeller()
@@ -321,12 +311,12 @@ service cloud.firestore {
 
     match /stores/{sellerId} {
 
-      allow get: if isActiveUser()
-        && userProfile().role == 'seller'
-        && request.auth.uid == sellerId;
+      allow get: if (
+        isActiveSeller()
+        && request.auth.uid == sellerId
+      ) || isAdminOrSuperAdmin();
 
-      allow create: if isActiveUser()
-        && userProfile().role == 'seller'
+      allow create: if isActiveSeller()
         && request.auth.uid == sellerId
         && request.resource.data.sellerId == request.auth.uid
         && request.resource.data.keys().hasAll([
@@ -347,8 +337,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
 
-      allow update: if isActiveUser()
-        && userProfile().role == 'seller'
+      allow update: if isActiveSeller()
         && request.auth.uid == sellerId
         && resource.data.sellerId == request.auth.uid
         && request.resource.data.sellerId == resource.data.sellerId
@@ -376,15 +365,12 @@ service cloud.firestore {
 
     match /orders/{orderId} {
 
-      // Customers read their own orders.
-      // Admins can read all orders.
       allow get, list: if (
         signedIn()
         && isActiveUser()
         && resource.data.customerId == request.auth.uid
       ) || isAdminOrSuperAdmin();
 
-      // Only active customers create their own orders.
       allow create: if isActiveCustomer()
         && request.resource.data.keys().hasAll([
           'id', 'customerId', 'customerName',
@@ -420,7 +406,6 @@ service cloud.firestore {
         && request.resource.data.date is string
         && request.resource.data.createdAt == request.time;
 
-      // Only admins can update or delete parent orders.
       allow update, delete: if isAdminOrSuperAdmin();
     }
 
@@ -431,9 +416,6 @@ service cloud.firestore {
 
     match /sellerOrders/{sellerOrderId} {
 
-      // Customers read their own seller order items.
-      // Sellers read only their own assigned items.
-      // Admins read all seller order items.
       allow get, list: if (
         isActiveUser()
         && (
@@ -445,8 +427,6 @@ service cloud.firestore {
         )
       ) || isAdminOrSuperAdmin();
 
-      // Customers create seller order items in the same
-      // atomic batch as the parent order.
       allow create: if isActiveCustomer()
         && request.resource.data.keys().hasAll([
           'orderId', 'customerId', 'sellerId',
@@ -479,22 +459,19 @@ service cloud.firestore {
         && request.resource.data.status == 'Processing'
         && request.resource.data.createdAt == request.time
 
-        // Verify the parent order created in this batch.
         && getAfter(
           /databases/$(database)/documents/orders/$(request.resource.data.orderId)
         ).data.customerId == request.auth.uid
 
-        // Verify actual product ownership.
         && get(
           /databases/$(database)/documents/products/$(request.resource.data.productId)
         ).data.sellerId == request.resource.data.sellerId
 
-        // Verify product approval.
         && get(
           /databases/$(database)/documents/products/$(request.resource.data.productId)
         ).data.status == 'approved';
 
-      // Sellers can update only their own order item status.
+      // Sellers update only their own order item status.
       allow update: if isActiveSeller()
         && resource.data.sellerId == request.auth.uid
         && request.resource.data.sellerId == resource.data.sellerId
@@ -509,7 +486,67 @@ service cloud.firestore {
         ]
         && request.resource.data.updatedAt == request.time;
 
-      // Administrators can manage seller order items.
+      allow update, delete: if isAdminOrSuperAdmin();
+    }
+
+
+    // =====================================
+    // DELIVERY ASSIGNMENTS
+    // =====================================
+
+    match /deliveryAssignments/{assignmentId} {
+
+      // Admins can read all assignments.
+      // Delivery agents can read only their own assignments.
+      allow get, list: if isAdminOrSuperAdmin()
+        || (
+          isActiveDelivery()
+          && resource.data.deliveryAgentId == request.auth.uid
+        );
+
+      // Only Admin and Super Admin can create assignments.
+      allow create: if isAdminOrSuperAdmin()
+        && request.resource.data.keys().hasAll([
+          'sourceKey',
+          'sourceType',
+          'sourceId',
+          'orderId',
+          'deliveryAgentId',
+          'customerId',
+          'customerName',
+          'destination',
+          'pickupLocation',
+          'status',
+          'assignedBy',
+          'assignedAt',
+          'updatedAt'
+        ])
+        && request.resource.data.deliveryAgentId is string
+        && request.resource.data.status == 'Assigned'
+        && request.resource.data.assignedBy == request.auth.uid
+        && request.resource.data.assignedAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // Delivery agents can update only their own delivery status.
+      allow update: if isActiveDelivery()
+        && resource.data.deliveryAgentId == request.auth.uid
+        && request.resource.data.deliveryAgentId
+          == resource.data.deliveryAgentId
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status in [
+          'Accepted',
+          'Picked Up',
+          'In Transit',
+          'Arrived',
+          'Delivered',
+          'Failed',
+          'Cancelled'
+        ]
+        && request.resource.data.updatedAt == request.time;
+
+      // Admins can update or delete assignments.
       allow update, delete: if isAdminOrSuperAdmin();
     }
 

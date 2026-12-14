@@ -1,4 +1,4 @@
-
+﻿
 import {
   createContext,
   useCallback,
@@ -212,17 +212,16 @@ export const AuthProvider = ({
     </AuthContext.Provider>
   )
 }
-
 // =====================================
 // CUSTOM AUTH HOOK
 // =====================================
 
-export const useAuth = () => {
+export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext)
 
   if (!context) {
     throw new Error(
-      'useAuth must be used inside an AuthProvider'
+      'useAuth must be used inside an AuthProvider',
     )
   }
 

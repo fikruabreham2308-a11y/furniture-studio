@@ -14,6 +14,9 @@ import {
   X,
   Bike,
 } from 'lucide-react'
+
+import { useAuth } from '../../../context/AuthContext'
+
 import './DeliverySidebar.css'
 import type { DeliverySection } from '../DeliveryDashboard'
 
@@ -45,11 +48,38 @@ function DeliverySidebar({
   setSidebarOpen,
   onLogout,
 }: DeliverySidebarProps) {
+  // =====================================
+  // AUTHENTICATED DELIVERY PROFILE
+  // =====================================
+
+  const { firebaseUser, profile } = useAuth()
+
+  const displayName =
+    profile?.fullName?.trim() ||
+    firebaseUser?.displayName ||
+    firebaseUser?.email?.split('@')[0] ||
+    'Delivery Personnel'
+
+  const userInitials =
+    displayName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0].toUpperCase())
+      .join('') || 'DP'
+
+  // =====================================
+  // NAVIGATION
+  // =====================================
 
   const handleNavigation = (section: DeliverySection) => {
     setActiveSection(section)
     setSidebarOpen(false)
   }
+
+  // =====================================
+  // SIDEBAR UI
+  // =====================================
 
   return (
     <>
@@ -63,6 +93,7 @@ function DeliverySidebar({
       <aside className={`delivery-sidebar ${sidebarOpen ? 'open' : ''}`}>
 
         {/* Sidebar Header */}
+
         <div className="delivery-sidebar-header">
           <div className="delivery-brand">
             <div className="delivery-brand-icon">
@@ -77,6 +108,7 @@ function DeliverySidebar({
 
           <button
             className="delivery-sidebar-close"
+            type="button"
             onClick={() => setSidebarOpen(false)}
             aria-label="Close sidebar"
           >
@@ -85,11 +117,15 @@ function DeliverySidebar({
         </div>
 
         {/* Delivery Personnel Profile */}
+
         <div className="delivery-sidebar-profile">
-          <div className="delivery-profile-avatar">DU</div>
+          <div className="delivery-profile-avatar">
+            {userInitials}
+          </div>
 
           <div className="delivery-profile-info">
-            <h3>Delivery User</h3>
+            <h3>{displayName}</h3>
+
             <span>
               <span className="delivery-online-dot" />
               Delivery Personnel
@@ -98,11 +134,13 @@ function DeliverySidebar({
         </div>
 
         {/* Navigation Label */}
+
         <div className="delivery-sidebar-label">
           WORKSPACE
         </div>
 
         {/* Navigation Menu */}
+
         <nav className="delivery-sidebar-nav">
           {navigationItems.map((item) => {
             const Icon = item.icon
@@ -111,6 +149,7 @@ function DeliverySidebar({
             return (
               <button
                 key={item.name}
+                type="button"
                 className={`delivery-nav-item ${isActive ? 'active' : ''}`}
                 onClick={() => handleNavigation(item.name)}
               >
@@ -127,10 +166,12 @@ function DeliverySidebar({
         </nav>
 
         {/* Sidebar Bottom */}
+
         <div className="delivery-sidebar-bottom">
           <div className="delivery-sidebar-divider" />
 
           <button
+            type="button"
             className="delivery-nav-item delivery-logout-button"
             onClick={onLogout}
           >

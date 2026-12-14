@@ -801,3 +801,68 @@
   color: #ffffff !important;
   background: var(--admin-gold);
 }
+
+/* additional css file on the code  */
+
+
+/* =========================================
+   DELIVERY ASSIGNMENT PROGRESS
+========================================= */
+
+.admin-delivery-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 110px;
+}
+
+.admin-delivery-progress > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.admin-delivery-progress strong {
+  color: #b58a3a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-delivery-progress small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.admin-delivery-unassigned {
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Delivery details inside the order modal */
+
+.order-detail-delivery .order-detail-line {
+  align-items: flex-start;
+}
+
+.order-detail-delivery .order-delivery-agent-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  text-align: right;
+}
+
+.order-detail-delivery .order-delivery-agent-info strong {
+  font-size: 13px;
+}
+
+.order-detail-delivery .order-delivery-agent-info p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.order-detail-delivery .order-delivery-agent-status {
+  color: #b58a3a;
+}

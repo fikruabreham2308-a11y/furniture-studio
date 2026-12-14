@@ -1,5 +1,11 @@
 
 import { useState } from 'react'
+import type { FormEvent } from 'react'
+
+import { signOut } from 'firebase/auth'
+import { auth } from '../../../config/firebase'
+import { useAuth } from '../../../context/AuthContext'
+
 import {
   Search,
   Bell,
@@ -45,9 +51,39 @@ function DeliveryHeader({
   setDarkMode,
   setSidebarOpen,
 }: DeliveryHeaderProps) {
+  // =====================================
+  // AUTHENTICATED USER
+  // =====================================
+
+  const { firebaseUser, profile } = useAuth()
+
+  const displayName =
+    profile?.fullName?.trim() ||
+    firebaseUser?.displayName ||
+    firebaseUser?.email?.split('@')[0] ||
+    'Delivery Personnel'
+
+  const userInitials =
+    displayName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0].toUpperCase())
+      .join('') || 'DP'
+
+  // =====================================
+  // LOCAL STATE
+  // =====================================
+
   const [searchValue, setSearchValue] = useState('')
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+
+  // =====================================
+  // NOTIFICATIONS
+  // =====================================
+  // These are existing demo notifications.
+  // Firebase notification integration is a separate task.
 
   const notifications = [
     {
@@ -66,7 +102,11 @@ function DeliveryHeader({
     },
   ]
 
-  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+  // =====================================
+  // SEARCH
+  // =====================================
+
+  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     if (!searchValue.trim()) return
@@ -74,10 +114,18 @@ function DeliveryHeader({
     console.log('Delivery search:', searchValue.trim())
   }
 
+  // =====================================
+  // CLOSE DROPDOWNS
+  // =====================================
+
   const closeDropdowns = () => {
     setNotificationsOpen(false)
     setProfileOpen(false)
   }
+
+  // =====================================
+  // NAVIGATION
+  // =====================================
 
   const navigateToSection = (section: DeliverySection) => {
     closeDropdowns()
@@ -88,6 +136,30 @@ function DeliveryHeader({
       })
     )
   }
+
+  // =====================================
+  // FIREBASE LOGOUT
+  // =====================================
+
+  const handleLogout = async () => {
+    closeDropdowns()
+
+    if (!window.confirm('Are you sure you want to logout?')) {
+      return
+    }
+
+    try {
+      await signOut(auth)
+      window.location.href = '/login'
+    } catch (error) {
+      console.error('Delivery logout failed:', error)
+      window.alert('Unable to logout. Please try again.')
+    }
+  }
+
+  // =====================================
+  // HEADER UI
+  // =====================================
 
   return (
     <header className="delivery-header">
@@ -249,10 +321,12 @@ function DeliveryHeader({
             }}
             aria-expanded={profileOpen}
           >
-            <div className="delivery-header-avatar">DU</div>
+            <div className="delivery-header-avatar">
+              {userInitials}
+            </div>
 
             <div className="delivery-header-user-info">
-              <strong>Delivery User</strong>
+              <strong>{displayName}</strong>
               <span>Delivery Personnel</span>
             </div>
 
@@ -267,10 +341,12 @@ function DeliveryHeader({
           {profileOpen && (
             <div className="delivery-profile-dropdown">
               <div className="delivery-profile-dropdown-header">
-                <div className="delivery-header-avatar">DU</div>
+                <div className="delivery-header-avatar">
+                  {userInitials}
+                </div>
 
                 <div>
-                  <strong>Delivery User</strong>
+                  <strong>{displayName}</strong>
                   <span>Delivery Personnel</span>
                 </div>
               </div>
@@ -298,13 +374,7 @@ function DeliveryHeader({
               <button
                 type="button"
                 className="delivery-profile-logout"
-                onClick={() => {
-                  closeDropdowns()
-
-                  if (window.confirm('Are you sure you want to logout?')) {
-                    window.location.href = '/login'
-                  }
-                }}
+                onClick={handleLogout}
               >
                 <LogOut size={17} />
                 Logout

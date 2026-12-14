@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import {
   Search,
@@ -16,6 +16,19 @@ import {
   ClipboardList,
 } from 'lucide-react'
 
+import {
+  collection,
+  onSnapshot,
+  query,
+  where,
+  doc,
+  updateDoc,
+  serverTimestamp,
+} from 'firebase/firestore'
+
+import { db } from '../../../config/firebase'
+import { useAuth } from '../../../context/AuthContext'
+
 import './MyDeliveries.css'
 import DeliveryStatCard from '../components/DeliveryStatCard'
 
@@ -30,103 +43,183 @@ type DeliveryAssignment = DeliveryTableRow & {
   itemSummary: string
 }
 
-const initialAssignments: DeliveryAssignment[] = [
-  {
-    id: 'DEL-1001',
-    orderId: '#FS-2041',
-    customer: 'Abebe Kebede',
-    customerPhone: '+251 911 234 567',
-    sellerName: 'Furniture Studio Warehouse',
-    sellerType: 'Furniture Studio',
-    itemSummary: 'Modern Luxury Sofa × 1',
-    pickupLocation: 'Bole, Addis Ababa',
-    destination: 'CMC, Addis Ababa',
-    date: 'Nov 28, 2026',
-    amount: 'ETB 350',
-    status: 'Assigned',
-  },
-  {
-    id: 'DEL-1002',
-    orderId: '#FS-2042',
-    customer: 'Mekdes Tadesse',
-    customerPhone: '+251 922 345 678',
-    sellerName: 'Modern Home Furniture',
-    sellerType: 'External Seller',
-    itemSummary: 'Wooden Dining Table × 1',
-    pickupLocation: 'Piazza, Addis Ababa',
-    destination: 'Hawassa, Ethiopia',
-    date: 'Nov 28, 2026',
-    amount: 'ETB 500',
-    status: 'Accepted',
-  },
-  {
-    id: 'DEL-1003',
-    orderId: '#FS-2043',
-    customer: 'Dawit Alemu',
-    customerPhone: '+251 933 456 789',
-    sellerName: 'Furniture Studio Warehouse',
-    sellerType: 'Furniture Studio',
-    itemSummary: 'Luxury Office Chair × 2',
-    pickupLocation: 'Bole, Addis Ababa',
-    destination: 'CMC, Addis Ababa',
-    date: 'Nov 28, 2026',
-    amount: 'ETB 300',
-    status: 'Picked Up',
-  },
-  {
-    id: 'DEL-1004',
-    orderId: '#FS-2044',
-    customer: 'Hana Girma',
-    customerPhone: '+251 944 567 890',
-    sellerName: 'Luxury Living Store',
-    sellerType: 'External Seller',
-    itemSummary: 'Bedroom Furniture Set × 1',
-    pickupLocation: 'Mexico, Addis Ababa',
-    destination: 'Piazza, Addis Ababa',
-    date: 'Nov 29, 2026',
-    amount: 'ETB 400',
-    status: 'In Transit',
-  },
-  {
-    id: 'DEL-1005',
-    orderId: '#FS-2045',
-    customer: 'Samuel Bekele',
-    customerPhone: '+251 955 678 901',
-    sellerName: 'Furniture Studio Warehouse',
-    sellerType: 'Furniture Studio',
-    itemSummary: 'Wooden Bookshelf × 1',
-    pickupLocation: 'Bole, Addis Ababa',
-    destination: 'Adama, Ethiopia',
-    date: 'Nov 29, 2026',
-    amount: 'ETB 450',
-    status: 'Pending',
-  },
-  {
-    id: 'DEL-1006',
-    orderId: '#FS-2046',
-    customer: 'Rahel Tesfaye',
-    customerPhone: '+251 966 789 012',
-    sellerName: 'Modern Home Furniture',
-    sellerType: 'External Seller',
-    itemSummary: 'Living Room Table × 1',
-    pickupLocation: 'Piazza, Addis Ababa',
-    destination: 'Bole, Addis Ababa',
-    date: 'Nov 30, 2026',
-    amount: 'ETB 320',
-    status: 'Delivered',
-  },
+const validStatuses: DeliveryStatus[] = [
+  'Assigned',
+  'Accepted',
+  'Pending',
+  'Ready for Pickup',
+  'Picked Up',
+  'In Transit',
+  'Arrived',
+  'Delivered',
+  'Failed',
+  'Cancelled',
 ]
 
+const getDeliveryStatus = (value: unknown): DeliveryStatus => {
+  if (
+    typeof value === 'string' &&
+    validStatuses.includes(value as DeliveryStatus)
+  ) {
+    return value as DeliveryStatus
+  }
+
+  return 'Assigned'
+}
+
+const formatDeliveryDate = (value: unknown): string => {
+  if (value instanceof Date) {
+    return value.toLocaleDateString()
+  }
+
+  if (
+    value &&
+    typeof value === 'object' &&
+    'toDate' in value &&
+    typeof value.toDate === 'function'
+  ) {
+    return value.toDate().toLocaleDateString()
+  }
+
+  if (typeof value === 'string' && value.trim()) {
+    return value
+  }
+
+  return 'Date not available'
+}
+
 function MyDeliveries() {
+  const { firebaseUser } = useAuth()
+
   const [assignments, setAssignments] =
-    useState<DeliveryAssignment[]>(initialAssignments)
+    useState<DeliveryAssignment[]>([])
+
+  const [loading, setLoading] = useState(true)
+  const [errorMessage, setErrorMessage] = useState('')
+  const [updatingId, setUpdatingId] = useState<string | null>(null)
 
   const [searchTerm, setSearchTerm] = useState('')
   const [activeFilter, setActiveFilter] = useState('All')
+
   const [selectedDelivery, setSelectedDelivery] =
     useState<DeliveryAssignment | null>(null)
 
   const [showDetails, setShowDetails] = useState(false)
+
+  // =====================================
+  // LOAD ASSIGNMENTS FROM FIRESTORE
+  // =====================================
+
+  useEffect(() => {
+    if (!firebaseUser) {
+      setAssignments([])
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
+    setErrorMessage('')
+
+    const assignmentsQuery = query(
+      collection(db, 'deliveryAssignments'),
+      where('deliveryAgentId', '==', firebaseUser.uid)
+    )
+
+    const unsubscribe = onSnapshot(
+      assignmentsQuery,
+      (snapshot) => {
+        const firestoreAssignments: DeliveryAssignment[] =
+          snapshot.docs.map((assignmentDoc) => {
+            const data = assignmentDoc.data()
+
+            const amountValue = data.deliveryFee ?? data.amount
+
+            return {
+              id: assignmentDoc.id,
+
+              orderId: String(data.orderId ?? 'Order'),
+
+              customer: String(
+                data.customer ?? data.customerName ?? 'Customer'
+              ),
+
+              customerPhone: String(data.customerPhone ?? ''),
+
+              sellerName: String(
+                data.sellerName ?? 'Seller'
+              ),
+
+              sellerType:
+                data.sellerType === 'Furniture Studio'
+                  ? 'Furniture Studio'
+                  : 'External Seller',
+
+              itemSummary: String(
+                data.itemSummary ??
+                  `${data.productName ?? 'Product'} × ${data.quantity ?? 1}`
+              ),
+
+              pickupLocation: String(
+                data.pickupLocation ?? 'Not specified'
+              ),
+
+              destination: String(
+                data.destination ?? 'Not specified'
+              ),
+
+              date: formatDeliveryDate(data.date),
+
+              amount:
+                typeof amountValue === 'number'
+                  ? `ETB ${amountValue.toLocaleString()}`
+                  : typeof amountValue === 'string'
+                    ? amountValue
+                    : 'Not specified',
+
+              status: getDeliveryStatus(data.status),
+            }
+          })
+
+        setAssignments(firestoreAssignments)
+        setLoading(false)
+        setErrorMessage('')
+      },
+      (error) => {
+        console.error(
+          'Failed to load delivery assignments:',
+          error
+        )
+
+        setErrorMessage(
+          'Unable to load your deliveries. Please refresh or contact the administrator.'
+        )
+
+        setLoading(false)
+      }
+    )
+
+    return () => unsubscribe()
+  }, [firebaseUser])
+
+  // =====================================
+  // KEEP OPEN DETAILS UPDATED
+  // =====================================
+
+  useEffect(() => {
+    if (!selectedDelivery) return
+
+    const updatedDelivery = assignments.find(
+      (item) => item.id === selectedDelivery.id
+    )
+
+    if (updatedDelivery) {
+      setSelectedDelivery(updatedDelivery)
+    }
+  }, [assignments, selectedDelivery?.id])
+
+  // =====================================
+  // SEARCH AND FILTER
+  // =====================================
 
   const filteredAssignments = useMemo(() => {
     return assignments.filter((delivery) => {
@@ -136,24 +229,32 @@ function MyDeliveries() {
         delivery.sellerName,
         delivery.destination,
         delivery.pickupLocation,
+        delivery.itemSummary,
       ]
         .join(' ')
         .toLowerCase()
         .includes(searchTerm.toLowerCase())
 
       const matchesFilter =
-        activeFilter === 'All' || delivery.status === activeFilter
+        activeFilter === 'All' ||
+        delivery.status === activeFilter
 
       return matchesSearch && matchesFilter
     })
   }, [assignments, searchTerm, activeFilter])
+
+  // =====================================
+  // DELIVERY STATISTICS
+  // =====================================
 
   const assignedCount = assignments.filter(
     (item) => item.status === 'Assigned'
   ).length
 
   const activeCount = assignments.filter((item) =>
-    ['Accepted', 'Picked Up', 'In Transit', 'Arrived'].includes(item.status)
+    ['Accepted', 'Picked Up', 'In Transit', 'Arrived'].includes(
+      item.status
+    )
   ).length
 
   const completedCount = assignments.filter(
@@ -164,33 +265,66 @@ function MyDeliveries() {
     (item) => item.status === 'Pending'
   ).length
 
-  const updateStatus = (
+  // =====================================
+  // UPDATE STATUS IN FIRESTORE
+  // =====================================
+
+  const updateStatus = async (
     delivery: DeliveryAssignment,
     nextStatus: DeliveryStatus
   ) => {
-    setAssignments((previous) =>
-      previous.map((item) =>
-        item.id === delivery.id
-          ? { ...item, status: nextStatus }
-          : item
-      )
-    )
+    if (!firebaseUser) {
+      setErrorMessage('Please log in to update delivery status.')
+      return
+    }
 
-    setSelectedDelivery((previous) =>
-      previous?.id === delivery.id
-        ? { ...previous, status: nextStatus }
-        : previous
-    )
+    if (updatingId) return
+
+    setUpdatingId(delivery.id)
+    setErrorMessage('')
+
+    try {
+      const assignmentRef = doc(
+        db,
+        'deliveryAssignments',
+        delivery.id
+      )
+
+      await updateDoc(assignmentRef, {
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
+      })
+
+      // The Firestore listener automatically updates the UI.
+    } catch (error) {
+      console.error('Failed to update delivery status:', error)
+
+      setErrorMessage(
+        'Could not update delivery status. Please try again.'
+      )
+    } finally {
+      setUpdatingId(null)
+    }
   }
+
+  // =====================================
+  // ACCEPT ASSIGNMENT
+  // =====================================
 
   const acceptAssignment = (delivery: DeliveryAssignment) => {
     if (delivery.status !== 'Assigned') return
 
-    updateStatus(delivery, 'Accepted')
+    void updateStatus(delivery, 'Accepted')
   }
 
+  // =====================================
+  // ADVANCE DELIVERY STATUS
+  // =====================================
+
   const advanceDelivery = (delivery: DeliveryAssignment) => {
-    const nextStatus: Partial<Record<DeliveryStatus, DeliveryStatus>> = {
+    const nextStatus: Partial<
+      Record<DeliveryStatus, DeliveryStatus>
+    > = {
       Accepted: 'Picked Up',
       'Picked Up': 'In Transit',
       'In Transit': 'Arrived',
@@ -200,9 +334,13 @@ function MyDeliveries() {
     const next = nextStatus[delivery.status]
 
     if (next) {
-      updateStatus(delivery, next)
+      void updateStatus(delivery, next)
     }
   }
+
+  // =====================================
+  // DETAILS MODAL
+  // =====================================
 
   const openDetails = (delivery: DeliveryAssignment) => {
     setSelectedDelivery(delivery)
@@ -214,11 +352,19 @@ function MyDeliveries() {
     setSelectedDelivery(null)
   }
 
+  // =====================================
+  // CALL CUSTOMER
+  // =====================================
+
   const handleCallCustomer = (phone?: string) => {
     if (phone) {
       window.location.href = `tel:${phone}`
     }
   }
+
+  // =====================================
+  // STATUS STYLING
+  // =====================================
 
   const getStatusClass = (status: DeliveryStatus) => {
     switch (status) {
@@ -244,22 +390,35 @@ function MyDeliveries() {
     }
   }
 
+  // =====================================
+  // NEXT ACTION LABEL
+  // =====================================
+
   const getNextActionLabel = (status: DeliveryStatus) => {
     switch (status) {
       case 'Assigned':
         return 'Accept Assignment'
+
       case 'Accepted':
         return 'Confirm Pickup'
+
       case 'Picked Up':
         return 'Start Delivery'
+
       case 'In Transit':
         return 'Mark Arrived'
+
       case 'Arrived':
         return 'Confirm Delivered'
+
       default:
         return null
     }
   }
+
+  // =====================================
+  // PRIMARY ACTION
+  // =====================================
 
   const handlePrimaryAction = (delivery: DeliveryAssignment) => {
     if (delivery.status === 'Assigned') {
@@ -268,6 +427,10 @@ function MyDeliveries() {
       advanceDelivery(delivery)
     }
   }
+
+  // =====================================
+  // PAGE UI
+  // =====================================
 
   return (
     <div className="my-deliveries-page">
@@ -381,14 +544,29 @@ function MyDeliveries() {
               <option value="Arrived">Arrived</option>
               <option value="Delivered">Delivered</option>
               <option value="Failed">Failed</option>
+              <option value="Cancelled">Cancelled</option>
             </select>
           </div>
         </div>
 
+        {/* FIRESTORE FEEDBACK */}
+
+        {errorMessage && (
+          <div className="my-deliveries-empty" role="alert">
+            <p>{errorMessage}</p>
+          </div>
+        )}
+
         {/* DELIVERY CARDS */}
 
         <div className="my-deliveries-list">
-          {filteredAssignments.length > 0 ? (
+          {loading ? (
+            <div className="my-deliveries-empty">
+              <Clock size={35} />
+              <h3>Loading Deliveries...</h3>
+              <p>Retrieving your assigned orders.</p>
+            </div>
+          ) : filteredAssignments.length > 0 ? (
             filteredAssignments.map((delivery) => {
               const actionLabel = getNextActionLabel(delivery.status)
 
@@ -509,9 +687,13 @@ function MyDeliveries() {
                       <button
                         type="button"
                         className="my-delivery-primary-btn"
+                        disabled={updatingId === delivery.id}
                         onClick={() => handlePrimaryAction(delivery)}
                       >
-                        {actionLabel}
+                        {updatingId === delivery.id
+                          ? 'Updating...'
+                          : actionLabel}
+
                         <ArrowRight size={15} />
                       </button>
                     )}
@@ -523,10 +705,16 @@ function MyDeliveries() {
             <div className="my-deliveries-empty">
               <ClipboardList size={40} />
 
-              <h3>No Deliveries Found</h3>
+              <h3>
+                {assignments.length === 0
+                  ? 'No Assigned Deliveries'
+                  : 'No Deliveries Found'}
+              </h3>
 
               <p>
-                Try changing your search or status filter.
+                {assignments.length === 0
+                  ? 'New orders will appear here when the administrator assigns them to your account.'
+                  : 'Try changing your search or status filter.'}
               </p>
             </div>
           )}
@@ -602,7 +790,9 @@ function MyDeliveries() {
 
                 <div className="my-delivery-detail-row">
                   <span>Phone Number</span>
-                  <strong>{selectedDelivery.customerPhone || 'Not available'}</strong>
+                  <strong>
+                    {selectedDelivery.customerPhone || 'Not available'}
+                  </strong>
                 </div>
 
                 <div className="my-delivery-detail-row">
@@ -649,11 +839,15 @@ function MyDeliveries() {
                 <button
                   type="button"
                   className="my-delivery-primary-btn"
+                  disabled={updatingId === selectedDelivery.id}
                   onClick={() =>
                     handlePrimaryAction(selectedDelivery)
                   }
                 >
-                  {getNextActionLabel(selectedDelivery.status)}
+                  {updatingId === selectedDelivery.id
+                    ? 'Updating...'
+                    : getNextActionLabel(selectedDelivery.status)}
+
                   <ArrowRight size={15} />
                 </button>
               )}

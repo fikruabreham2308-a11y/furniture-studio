@@ -1,5 +1,6 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+
 import {
   Search,
   Filter,
@@ -19,12 +20,25 @@ import {
   User,
 } from 'lucide-react'
 
+import {
+  collection,
+  onSnapshot,
+  query,
+  where,
+  doc,
+  updateDoc,
+  serverTimestamp,
+} from 'firebase/firestore'
+
+import { db } from '../../../config/firebase'
+import { useAuth } from '../../../context/AuthContext'
+
 import './PickupManagement.css'
+
 type PickupStatus =
-  | 'Pending'
-  | 'Ready for Pickup'
+  | 'Assigned'
+  | 'Accepted'
   | 'Picked Up'
-  | 'Delayed'
   | 'Cancelled'
 
 type SellerType = 'External Seller' | 'Furniture Studio'
@@ -47,108 +61,184 @@ interface PickupRequest {
   status: PickupStatus
 }
 
-const initialPickupRequests: PickupRequest[] = [
-  {
-    id: 'PICK-001',
-    orderId: '#FS-2051',
-    sellerName: 'Modern Living Furniture',
-    sellerType: 'External Seller',
-    sellerPhone: '+251 911 234 567',
-    pickupAddress: 'Bole, Addis Ababa',
-    customerName: 'Abebe Kebede',
-    customerPhone: '+251 912 345 678',
-    destination: 'CMC, Addis Ababa',
-    productName: 'Modern Luxury Sofa',
-    quantity: 1,
-    requestDate: 'Nov 28, 2026',
-    pickupTime: '10:30 AM',
-    packageNote: 'Large package. Handle carefully.',
-    status: 'Ready for Pickup',
-  },
-  {
-    id: 'PICK-002',
-    orderId: '#FS-2052',
-    sellerName: 'Furniture Studio',
-    sellerType: 'Furniture Studio',
-    sellerPhone: '+251 911 000 111',
-    pickupAddress: 'Furniture Studio Warehouse, Addis Ababa',
-    customerName: 'Mekdes Tadesse',
-    customerPhone: '+251 913 456 789',
-    destination: 'Hawassa, Sidama',
-    productName: 'Luxury Dining Table',
-    quantity: 1,
-    requestDate: 'Nov 28, 2026',
-    pickupTime: '11:00 AM',
-    packageNote: 'Fragile glass surface.',
-    status: 'Pending',
-  },
-  {
-    id: 'PICK-003',
-    orderId: '#FS-2053',
-    sellerName: 'Royal Home Decor',
-    sellerType: 'External Seller',
-    sellerPhone: '+251 914 222 333',
-    pickupAddress: 'Piassa, Addis Ababa',
-    customerName: 'Hana Girma',
-    customerPhone: '+251 915 222 444',
-    destination: 'Bole, Addis Ababa',
-    productName: 'Bedroom Furniture Set',
-    quantity: 2,
-    requestDate: 'Nov 27, 2026',
-    pickupTime: '02:00 PM',
-    packageNote: 'Two packages. Confirm both items.',
-    status: 'Picked Up',
-  },
-  {
-    id: 'PICK-004',
-    orderId: '#FS-2054',
-    sellerName: 'Classic Furniture House',
-    sellerType: 'External Seller',
-    sellerPhone: '+251 916 333 444',
-    pickupAddress: 'Megenagna, Addis Ababa',
-    customerName: 'Dawit Alemu',
-    customerPhone: '+251 917 333 555',
-    destination: 'Adama, Oromia',
-    productName: 'Office Desk and Chair',
-    quantity: 2,
-    requestDate: 'Nov 27, 2026',
-    pickupTime: '09:00 AM',
-    packageNote: 'Seller has not confirmed readiness.',
-    status: 'Delayed',
-  },
-  {
-    id: 'PICK-005',
-    orderId: '#FS-2055',
-    sellerName: 'Furniture Studio',
-    sellerType: 'Furniture Studio',
-    sellerPhone: '+251 911 000 111',
-    pickupAddress: 'Furniture Studio Warehouse, Addis Ababa',
-    customerName: 'Samuel Bekele',
-    customerPhone: '+251 918 444 666',
-    destination: 'Kazanchis, Addis Ababa',
-    productName: 'Modern Office Chair',
-    quantity: 1,
-    requestDate: 'Nov 26, 2026',
-    pickupTime: '04:00 PM',
-    packageNote: 'Package is ready for collection.',
-    status: 'Picked Up',
-  },
-]
-
-const statusOptions: PickupStatus[] = [
-  'Pending',
-  'Ready for Pickup',
+const validPickupStatuses: PickupStatus[] = [
+  'Assigned',
+  'Accepted',
   'Picked Up',
-  'Delayed',
   'Cancelled',
 ]
 
+const getPickupStatus = (value: unknown): PickupStatus => {
+  if (
+    typeof value === 'string' &&
+    validPickupStatuses.includes(value as PickupStatus)
+  ) {
+    return value as PickupStatus
+  }
+
+  return 'Assigned'
+}
+
+const formatPickupDate = (value: unknown): string => {
+  if (value instanceof Date) {
+    return value.toLocaleDateString()
+  }
+
+  if (
+    value &&
+    typeof value === 'object' &&
+    'toDate' in value &&
+    typeof value.toDate === 'function'
+  ) {
+    return value.toDate().toLocaleDateString()
+  }
+
+  if (typeof value === 'string' && value.trim()) {
+    return value
+  }
+
+  return 'Date not available'
+}
+
 function PickupManagement() {
-  const [requests, setRequests] = useState<PickupRequest[]>(initialPickupRequests)
+  const { firebaseUser } = useAuth()
+
+  const [requests, setRequests] = useState<PickupRequest[]>([])
+  const [loading, setLoading] = useState(true)
+  const [errorMessage, setErrorMessage] = useState('')
+  const [updatingId, setUpdatingId] = useState<string | null>(null)
+
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [sellerFilter, setSellerFilter] = useState('All')
-  const [selectedRequest, setSelectedRequest] = useState<PickupRequest | null>(null)
+
+  const [selectedRequest, setSelectedRequest] =
+    useState<PickupRequest | null>(null)
+
+  // =====================================
+  // LOAD ASSIGNED PICKUP TASKS
+  // =====================================
+
+  useEffect(() => {
+    if (!firebaseUser) {
+      setRequests([])
+      setLoading(false)
+      setErrorMessage('Please log in to view your pickup requests.')
+      return
+    }
+
+    setLoading(true)
+    setErrorMessage('')
+
+    const assignmentsQuery = query(
+      collection(db, 'deliveryAssignments'),
+      where('deliveryAgentId', '==', firebaseUser.uid)
+    )
+
+    const unsubscribe = onSnapshot(
+      assignmentsQuery,
+      (snapshot) => {
+        const firestoreRequests: PickupRequest[] = snapshot.docs
+          .map((assignmentDoc) => {
+            const data = assignmentDoc.data()
+
+            return {
+              id: assignmentDoc.id,
+
+              orderId: String(data.orderId ?? 'Order'),
+
+              sellerName: String(data.sellerName ?? 'Seller'),
+
+              sellerType: (
+              data.sellerType === 'Furniture Studio'
+               ? 'Furniture Studio'
+               : 'External Seller'
+                ) as SellerType,
+
+              sellerPhone: String(data.sellerPhone ?? ''),
+
+              pickupAddress: String(
+                data.pickupLocation ?? 'Not specified'
+              ),
+
+              customerName: String(
+                data.customerName ?? data.customer ?? 'Customer'
+              ),
+
+              customerPhone: String(data.customerPhone ?? ''),
+
+              destination: String(
+                data.destination ?? 'Not specified'
+              ),
+
+              productName: String(
+                data.productName ?? 'Furniture Product'
+              ),
+
+              quantity: Math.max(1, Number(data.quantity ?? 1)),
+
+              requestDate: formatPickupDate(
+                data.date ?? data.assignedAt
+              ),
+
+              pickupTime: String(
+                data.pickupTime ?? 'Not scheduled'
+              ),
+
+              packageNote: String(
+                data.packageNote ?? 'No package notes provided.'
+              ),
+
+              status: getPickupStatus(data.status),
+            }
+          })
+          // Pickup Management only handles packages
+          // that have not yet entered delivery progress.
+          .filter((request) =>
+            ['Assigned', 'Accepted', 'Picked Up', 'Cancelled'].includes(
+              request.status
+            )
+          )
+
+        setRequests(firestoreRequests)
+        setLoading(false)
+        setErrorMessage('')
+      },
+      (error) => {
+        console.error('Failed to load pickup assignments:', error)
+
+        setErrorMessage(
+          'Unable to load pickup requests. Please refresh or contact the administrator.'
+        )
+
+        setLoading(false)
+      }
+    )
+
+    return () => unsubscribe()
+  }, [firebaseUser])
+
+  // =====================================
+  // KEEP OPEN DETAILS UPDATED
+  // =====================================
+
+  useEffect(() => {
+    if (!selectedRequest) return
+
+    const updatedRequest = requests.find(
+      (request) => request.id === selectedRequest.id
+    )
+
+    if (updatedRequest) {
+      setSelectedRequest(updatedRequest)
+    } else {
+      setSelectedRequest(null)
+    }
+  }, [requests, selectedRequest?.id])
+
+  // =====================================
+  // SEARCH AND FILTER
+  // =====================================
 
   const filteredRequests = useMemo(() => {
     return requests.filter((request) => {
@@ -172,55 +262,117 @@ function PickupManagement() {
     })
   }, [requests, searchTerm, statusFilter, sellerFilter])
 
+  // =====================================
+  // PICKUP STATISTICS
+  // =====================================
+
   const stats = useMemo(() => {
     return {
       total: requests.length,
-      pending: requests.filter((item) => item.status === 'Pending').length,
-      ready: requests.filter((item) => item.status === 'Ready for Pickup').length,
-      pickedUp: requests.filter((item) => item.status === 'Picked Up').length,
+
+      pending: requests.filter(
+        (item) => item.status === 'Assigned'
+      ).length,
+
+      ready: requests.filter(
+        (item) => item.status === 'Accepted'
+      ).length,
+
+      pickedUp: requests.filter(
+        (item) => item.status === 'Picked Up'
+      ).length,
     }
   }, [requests])
 
-  const updatePickupStatus = (id: string, status: PickupStatus) => {
+  // =====================================
+  // UPDATE FIRESTORE PICKUP STATUS
+  // =====================================
+
+  const updatePickupStatus = async (
+    request: PickupRequest,
+    status: 'Accepted' | 'Picked Up'
+  ) => {
+    if (!firebaseUser) {
+      setErrorMessage('Please log in to update pickup status.')
+      return
+    }
+
+    if (updatingId) return
+
+    if (
+      status === 'Accepted' &&
+      request.status !== 'Assigned'
+    ) {
+      return
+    }
+
+    if (
+      status === 'Picked Up' &&
+      request.status !== 'Accepted'
+    ) {
+      return
+    }
+
     const confirmed = window.confirm(
       status === 'Picked Up'
         ? 'Confirm that you have collected this package from the seller?'
-        : `Change pickup status to "${status}"?`
+        : 'Accept this pickup assignment?'
     )
 
     if (!confirmed) return
 
-    setRequests((previous) =>
-      previous.map((request) =>
-        request.id === id ? { ...request, status } : request
-      )
-    )
+    setUpdatingId(request.id)
+    setErrorMessage('')
 
-    setSelectedRequest((previous) =>
-      previous?.id === id ? { ...previous, status } : previous
-    )
+    try {
+      const assignmentRef = doc(
+        db,
+        'deliveryAssignments',
+        request.id
+      )
+
+      await updateDoc(assignmentRef, {
+        status,
+        updatedAt: serverTimestamp(),
+      })
+
+      // Firestore listener automatically refreshes the page.
+    } catch (error) {
+      console.error('Failed to update pickup status:', error)
+
+      setErrorMessage(
+        'Could not update pickup status. Please try again.'
+      )
+    } finally {
+      setUpdatingId(null)
+    }
   }
+
+  // =====================================
+  // STATUS STYLING
+  // =====================================
 
   const getStatusClass = (status: PickupStatus) => {
     switch (status) {
-      case 'Ready for Pickup':
+      case 'Accepted':
         return 'ready'
+
       case 'Picked Up':
         return 'picked-up'
-      case 'Delayed':
-        return 'delayed'
+
       case 'Cancelled':
         return 'cancelled'
+
       default:
         return 'pending'
     }
   }
 
-  
-
   const handlePickupAction = (request: PickupRequest) => {
-    if (request.status === 'Ready for Pickup') {
-      updatePickupStatus(request.id, 'Picked Up')
+    if (request.status === 'Assigned') {
+      void updatePickupStatus(request, 'Accepted')
+    } else if (request.status === 'Accepted') {
+      void updatePickupStatus(request, 'Picked Up')
     } else {
       setSelectedRequest(request)
     }
@@ -237,7 +389,9 @@ function PickupManagement() {
             </div>
             <div>
               <h2>Pickup Management</h2>
-              <p>Manage packages waiting to be collected from sellers and warehouses.</p>
+              <p>
+                Manage packages waiting to be collected from sellers and warehouses.
+              </p>
             </div>
           </div>
         </div>
@@ -257,7 +411,7 @@ function PickupManagement() {
           <div>
             <span>Total Pickup Requests</span>
             <h3>{stats.total}</h3>
-            <small>All assigned pickup requests</small>
+            <small>Assigned pickup requests</small>
           </div>
         </div>
 
@@ -268,7 +422,7 @@ function PickupManagement() {
           <div>
             <span>Pending Requests</span>
             <h3>{stats.pending}</h3>
-            <small>Waiting for seller readiness</small>
+            <small>Waiting for agent acceptance</small>
           </div>
         </div>
 
@@ -279,7 +433,7 @@ function PickupManagement() {
           <div>
             <span>Ready for Pickup</span>
             <h3>{stats.ready}</h3>
-            <small>Available for collection</small>
+            <small>Accepted and awaiting collection</small>
           </div>
         </div>
 
@@ -303,11 +457,24 @@ function PickupManagement() {
         <div>
           <strong>Important pickup instruction</strong>
           <p>
-            Only collect packages marked Ready for Pickup. Check the product
-            quantity and package condition before confirming collection.
+            Accept your assigned pickup first. Before confirming collection,
+            check the product quantity and package condition.
           </p>
         </div>
       </div>
+
+      {/* ERROR MESSAGE */}
+      {errorMessage && (
+        <div className="pickup-info-banner" role="alert">
+          <div className="pickup-info-icon">
+            <AlertCircle size={20} />
+          </div>
+          <div>
+            <strong>Pickup operation message</strong>
+            <p>{errorMessage}</p>
+          </div>
+        </div>
+      )}
 
       {/* FILTERS */}
       <div className="pickup-toolbar">
@@ -328,9 +495,10 @@ function PickupManagement() {
             onChange={(event) => setStatusFilter(event.target.value)}
           >
             <option value="All">All Statuses</option>
-            {statusOptions.map((status) => (
-              <option key={status} value={status}>{status}</option>
-            ))}
+            <option value="Assigned">Assigned</option>
+            <option value="Accepted">Accepted</option>
+            <option value="Picked Up">Picked Up</option>
+            <option value="Cancelled">Cancelled</option>
           </select>
         </div>
 
@@ -351,22 +519,38 @@ function PickupManagement() {
       <div className="pickup-list-header">
         <div>
           <h3>Pickup Requests</h3>
-          <p>Review seller pickup requests and update collection status.</p>
+          <p>
+            Review assigned pickup tasks and update collection status.
+          </p>
         </div>
         <span>{filteredRequests.length} requests found</span>
       </div>
 
       <div className="pickup-requests-grid">
-        {filteredRequests.length > 0 ? (
+        {loading ? (
+          <div className="pickup-empty-state">
+            <div className="pickup-empty-icon">
+              <Package size={30} />
+            </div>
+            <h3>Loading pickup requests...</h3>
+            <p>Connecting to your Firestore assignments.</p>
+          </div>
+        ) : filteredRequests.length > 0 ? (
           filteredRequests.map((request) => (
             <article className="pickup-request-card" key={request.id}>
               <div className="pickup-card-top">
                 <div>
-                  <span className="pickup-request-id">{request.id}</span>
+                  <span className="pickup-request-id">
+                    {request.id}
+                  </span>
                   <h3>{request.orderId}</h3>
                 </div>
 
-                <span className={`pickup-status-badge ${getStatusClass(request.status)}`}>
+                <span
+                  className={`pickup-status-badge ${getStatusClass(
+                    request.status
+                  )}`}
+                >
                   {request.status}
                 </span>
               </div>
@@ -438,13 +622,15 @@ function PickupManagement() {
                   <span>Deliver to</span>
                   <strong>{request.customerName}</strong>
                 </div>
-                <a
-                  href={`tel:${request.customerPhone.replace(/\s/g, '')}`}
-                  className="pickup-call-button"
-                  title="Call customer"
-                >
-                  <Phone size={15} />
-                </a>
+                {request.customerPhone && (
+                  <a
+                    href={`tel:${request.customerPhone.replace(/\s/g, '')}`}
+                    className="pickup-call-button"
+                    title="Call customer"
+                  >
+                    <Phone size={15} />
+                  </a>
+                )}
               </div>
 
               <div className="pickup-card-actions">
@@ -457,14 +643,30 @@ function PickupManagement() {
                   Details
                 </button>
 
-                {request.status === 'Ready for Pickup' ? (
+                {request.status === 'Assigned' ? (
                   <button
                     type="button"
                     className="pickup-confirm-button"
+                    disabled={updatingId === request.id}
                     onClick={() => handlePickupAction(request)}
                   >
                     <CheckCircle2 size={16} />
-                    Confirm Pickup
+                    {updatingId === request.id
+                      ? 'Updating...'
+                      : 'Accept Assignment'}
+                    <ArrowRight size={15} />
+                  </button>
+                ) : request.status === 'Accepted' ? (
+                  <button
+                    type="button"
+                    className="pickup-confirm-button"
+                    disabled={updatingId === request.id}
+                    onClick={() => handlePickupAction(request)}
+                  >
+                    <CheckCircle2 size={16} />
+                    {updatingId === request.id
+                      ? 'Updating...'
+                      : 'Confirm Pickup'}
                     <ArrowRight size={15} />
                   </button>
                 ) : request.status === 'Picked Up' ? (
@@ -473,14 +675,9 @@ function PickupManagement() {
                     Collected
                   </span>
                 ) : (
-                  <button
-                    type="button"
-                    className="pickup-waiting-button"
-                    onClick={() => setSelectedRequest(request)}
-                  >
-                    View Status
-                    <ArrowRight size={15} />
-                  </button>
+                  <span className="pickup-completed-label">
+                    Cancelled
+                  </span>
                 )}
               </div>
             </article>
@@ -490,8 +687,16 @@ function PickupManagement() {
             <div className="pickup-empty-icon">
               <Package size={30} />
             </div>
-            <h3>No pickup requests found</h3>
-            <p>Try changing your search term or selected filters.</p>
+            <h3>
+              {requests.length === 0
+                ? 'No pickup assignments yet'
+                : 'No pickup requests found'}
+            </h3>
+            <p>
+              {requests.length === 0
+                ? 'New pickup tasks will appear here when the administrator assigns them to you.'
+                : 'Try changing your search term or selected filters.'}
+            </p>
           </div>
         )}
       </div>
@@ -523,7 +728,11 @@ function PickupManagement() {
 
             <div className="pickup-modal-status-row">
               <span>Current status</span>
-              <strong className={`pickup-status-badge ${getStatusClass(selectedRequest.status)}`}>
+              <strong
+                className={`pickup-status-badge ${getStatusClass(
+                  selectedRequest.status
+                )}`}
+              >
                 {selectedRequest.status}
               </strong>
             </div>
@@ -541,7 +750,9 @@ function PickupManagement() {
                 </div>
                 <div className="pickup-detail-row">
                   <span>Seller phone</span>
-                  <strong>{selectedRequest.sellerPhone}</strong>
+                  <strong>
+                    {selectedRequest.sellerPhone || 'Not provided'}
+                  </strong>
                 </div>
                 <div className="pickup-detail-row">
                   <span>Pickup address</span>
@@ -577,7 +788,9 @@ function PickupManagement() {
                 </div>
                 <div className="pickup-detail-row">
                   <span>Phone</span>
-                  <strong>{selectedRequest.customerPhone}</strong>
+                  <strong>
+                    {selectedRequest.customerPhone || 'Not provided'}
+                  </strong>
                 </div>
                 <div className="pickup-detail-row">
                   <span>Destination</span>
@@ -595,26 +808,44 @@ function PickupManagement() {
                 Close
               </button>
 
-              {selectedRequest.status === 'Ready for Pickup' && (
+              {selectedRequest.status === 'Assigned' && (
                 <button
                   type="button"
                   className="pickup-confirm-button"
-                  onClick={() => updatePickupStatus(selectedRequest.id, 'Picked Up')}
+                  disabled={updatingId === selectedRequest.id}
+                  onClick={() =>
+                    updatePickupStatus(selectedRequest, 'Accepted')
+                  }
+                >
+                  <CheckCircle2 size={16} />
+                  Accept Assignment
+                </button>
+              )}
+
+              {selectedRequest.status === 'Accepted' && (
+                <button
+                  type="button"
+                  className="pickup-confirm-button"
+                  disabled={updatingId === selectedRequest.id}
+                  onClick={() =>
+                    updatePickupStatus(selectedRequest, 'Picked Up')
+                  }
                 >
                   <CheckCircle2 size={16} />
                   Confirm Collection
                 </button>
               )}
 
-              {selectedRequest.status === 'Pending' && (
-                <span className="pickup-modal-note">
-                  Waiting for seller readiness
+              {selectedRequest.status === 'Picked Up' && (
+                <span className="pickup-completed-label">
+                  <CheckCircle2 size={16} />
+                  Package collected
                 </span>
               )}
 
-              {selectedRequest.status === 'Delayed' && (
+              {selectedRequest.status === 'Cancelled' && (
                 <span className="pickup-modal-note">
-                  Contact the seller for an update
+                  This assignment was cancelled.
                 </span>
               )}
             </div>

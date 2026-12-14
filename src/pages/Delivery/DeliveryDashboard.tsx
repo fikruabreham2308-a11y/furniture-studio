@@ -1,5 +1,9 @@
 
 import { useEffect, useState } from 'react'
+import { signOut } from 'firebase/auth'
+
+import { auth } from '../../config/firebase'
+
 import './DeliveryDashboard.css'
 
 import DeliverySidebar from './components/DeliverySidebar'
@@ -35,7 +39,10 @@ function DeliveryDashboard() {
   const [darkMode, setDarkMode] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
-  // Listen for navigation events from the header profile dropdown
+  // =====================================
+  // SIDEBAR NAVIGATION EVENTS
+  // =====================================
+
   useEffect(() => {
     const handleNavigate = (event: Event) => {
       const customEvent = event as CustomEvent<DeliverySection>
@@ -52,14 +59,28 @@ function DeliveryDashboard() {
     }
   }, [])
 
-  // Logout
-  const handleLogout = () => {
-    if (window.confirm('Are you sure you want to logout?')) {
+  // =====================================
+  // FIREBASE LOGOUT
+  // =====================================
+
+  const handleLogout = async () => {
+    if (!window.confirm('Are you sure you want to logout?')) {
+      return
+    }
+
+    try {
+      await signOut(auth)
       window.location.href = '/login'
+    } catch (error) {
+      console.error('Delivery logout failed:', error)
+      window.alert('Unable to logout. Please try again.')
     }
   }
 
-  // Render dashboard section
+  // =====================================
+  // RENDER ACTIVE SECTION
+  // =====================================
+
   const renderSection = () => {
     switch (activeSection) {
       case 'Overview':
@@ -96,6 +117,10 @@ function DeliveryDashboard() {
         return <DeliveryOverview />
     }
   }
+
+  // =====================================
+  // DASHBOARD UI
+  // =====================================
 
   return (
     <div

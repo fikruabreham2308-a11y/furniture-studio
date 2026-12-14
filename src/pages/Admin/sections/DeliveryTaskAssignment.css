@@ -1,0 +1,744 @@
+
+/* =========================================
+   DELIVERY TASK ASSIGNMENT
+   Modern Admin Dashboard Design
+========================================= */
+
+.delivery-assignment {
+  --delivery-gold: var(--admin-gold, #b68a45);
+  --delivery-gold-hover: var(--admin-gold-hover, #987039);
+  --delivery-gold-light: #f8f1e6;
+  --delivery-text: var(--admin-text, #252525);
+  --delivery-muted: var(--admin-muted, #777777);
+  --delivery-border: var(--admin-border, #e9e5de);
+  --delivery-card: var(--admin-card, #ffffff);
+  --delivery-bg: var(--admin-bg, #f8f8f7);
+
+  width: 100%;
+  min-width: 0;
+  color: var(--delivery-text);
+  animation: deliveryPageEnter 0.4s ease both;
+}
+
+@keyframes deliveryPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================================
+   PAGE HEADING
+========================================= */
+
+.delivery-assignment-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+
+.delivery-assignment-eyebrow {
+  display: inline-block;
+  margin-bottom: 10px;
+  color: var(--delivery-gold);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.delivery-assignment-heading h2 {
+  margin: 0;
+  color: var(--delivery-text);
+  font-size: clamp(23px, 3vw, 30px);
+  font-weight: 750;
+  letter-spacing: -0.8px;
+  line-height: 1.25;
+}
+
+.delivery-assignment-heading p {
+  margin: 9px 0 0;
+  color: var(--delivery-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.delivery-assignment-count {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 180px;
+  padding: 17px 21px;
+  background: var(--delivery-card);
+  border: 1px solid var(--delivery-border);
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(30, 30, 30, 0.035);
+}
+
+.delivery-assignment-count > svg {
+  display: grid;
+  box-sizing: content-box;
+  padding: 11px;
+  color: var(--delivery-gold);
+  background: var(--delivery-gold-light);
+  border-radius: 11px;
+}
+
+.delivery-assignment-count div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.delivery-assignment-count strong {
+  color: var(--delivery-text);
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.delivery-assignment-count span {
+  color: var(--delivery-muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* =========================================
+   SUCCESS AND ERROR MESSAGES
+========================================= */
+
+.delivery-assignment-message {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 22px;
+  padding: 14px 17px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  animation: deliveryPageEnter 0.25s ease both;
+}
+
+.delivery-assignment-message::before {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.delivery-assignment-message.success {
+  color: #176b43;
+  background: #edf8f1;
+  border-color: #ccebd8;
+}
+
+.delivery-assignment-message.success::before {
+  content: "✓";
+  background: #d3f0df;
+}
+
+.delivery-assignment-message.error {
+  color: #a52f2f;
+  background: #fff1f0;
+  border-color: #f4d2cf;
+}
+
+.delivery-assignment-message.error::before {
+  content: "!";
+  background: #ffe0dc;
+}
+
+/* =========================================
+   SEARCH TOOLBAR
+========================================= */
+
+.delivery-assignment-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.delivery-assignment-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 510px);
+  min-height: 48px;
+  padding: 0 15px;
+  background: var(--delivery-card);
+  border: 1px solid var(--delivery-border);
+  border-radius: 11px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.delivery-assignment-search:focus-within {
+  border-color: var(--delivery-gold);
+  box-shadow: 0 0 0 3px rgba(182, 138, 69, 0.12);
+}
+
+.delivery-assignment-search svg {
+  flex-shrink: 0;
+  color: var(--delivery-muted);
+}
+
+.delivery-assignment-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 0;
+  color: var(--delivery-text);
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.delivery-assignment-search input::placeholder {
+  color: #a3a3a3;
+}
+
+.delivery-agent-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 15px;
+  color: #27734f;
+  background: #eff8f2;
+  border: 1px solid #d9ecdf;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.delivery-agent-count svg {
+  color: #31845b;
+}
+
+/* =========================================
+   MAIN GRID
+========================================= */
+
+.delivery-assignment-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(290px, 0.85fr);
+  align-items: start;
+  gap: 22px;
+  width: 100%;
+}
+
+.delivery-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 0;
+}
+
+/* =========================================
+   DELIVERY TASK CARDS
+========================================= */
+
+.delivery-task-card {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 20px;
+  color: var(--delivery-text);
+  text-align: left;
+  background: var(--delivery-card);
+  border: 1px solid var(--delivery-border);
+  border-radius: 15px;
+  box-shadow: 0 3px 13px rgba(30, 30, 30, 0.025);
+  cursor: pointer;
+  transition:
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    transform 0.22s ease,
+    background 0.22s ease;
+}
+
+.delivery-task-card:hover {
+  border-color: rgba(182, 138, 69, 0.55);
+  box-shadow: 0 9px 25px rgba(30, 30, 30, 0.07);
+  transform: translateY(-2px);
+}
+
+.delivery-task-card.selected {
+  background: #fffdf9;
+  border-color: var(--delivery-gold);
+  box-shadow: 0 0 0 2px rgba(182, 138, 69, 0.12);
+}
+
+.delivery-task-card:focus-visible {
+  outline: 3px solid rgba(182, 138, 69, 0.35);
+  outline-offset: 3px;
+}
+
+.delivery-task-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.delivery-task-card-top strong {
+  color: var(--delivery-text);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.delivery-task-card-top span {
+  display: inline-flex;
+  align-items: center;
+  max-width: 55%;
+  padding: 6px 10px;
+  overflow: hidden;
+  color: #916b31;
+  background: var(--delivery-gold-light);
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delivery-task-card h3 {
+  margin: 0 0 7px;
+  color: var(--delivery-text);
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.3px;
+  overflow-wrap: anywhere;
+}
+
+.delivery-task-card > p {
+  margin: 0 0 17px;
+  color: var(--delivery-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.delivery-task-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 15px;
+  border-top: 1px solid var(--delivery-border);
+}
+
+.delivery-task-card-meta span {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #686868;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.delivery-task-card-meta svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--delivery-gold);
+}
+
+.delivery-task-warning {
+  display: block;
+  margin-top: 14px;
+  padding: 9px 11px;
+  color: #a45c1d;
+  background: #fff6e9;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+/* =========================================
+   ASSIGNMENT FORM
+========================================= */
+
+.delivery-assignment-form {
+  position: sticky;
+  top: 20px;
+  min-width: 0;
+  padding: 23px;
+  background: var(--delivery-card);
+  border: 1px solid var(--delivery-border);
+  border-radius: 15px;
+  box-shadow: 0 5px 20px rgba(30, 30, 30, 0.04);
+}
+
+.delivery-assignment-form > h3 {
+  margin: 0 0 20px;
+  padding-bottom: 16px;
+  color: var(--delivery-text);
+  border-bottom: 1px solid var(--delivery-border);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+}
+
+.delivery-assignment-hint {
+  margin: 0;
+  padding: 24px 12px;
+  color: var(--delivery-muted);
+  background: var(--delivery-bg);
+  border: 1px dashed var(--delivery-border);
+  border-radius: 11px;
+  font-size: 13px;
+  line-height: 1.8;
+  text-align: center;
+}
+
+/* =========================================
+   SELECTED ORDER SUMMARY
+========================================= */
+
+.delivery-selected-summary {
+  margin-bottom: 22px;
+  padding: 17px;
+  background: linear-gradient(135deg, #fcf8f0, #fffdf9);
+  border: 1px solid #eee1ca;
+  border-radius: 11px;
+}
+
+.delivery-selected-summary > span {
+  display: block;
+  margin-bottom: 8px;
+  color: #98733d;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.delivery-selected-summary > strong {
+  display: block;
+  margin-bottom: 11px;
+  color: var(--delivery-text);
+  font-size: 20px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.delivery-selected-summary p {
+  margin: 7px 0 0;
+  color: #69645b;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.delivery-selected-summary p:first-of-type {
+  color: var(--delivery-text);
+  font-size: 14px;
+  font-weight: 750;
+}
+
+/* =========================================
+   FORM FIELDS
+========================================= */
+
+.delivery-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 19px;
+  min-width: 0;
+}
+
+.delivery-form-field label {
+  color: var(--delivery-text);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.delivery-form-field select,
+.delivery-form-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 11px 13px;
+  color: var(--delivery-text);
+  background: #fff;
+  border: 1px solid var(--delivery-border);
+  border-radius: 9px;
+  outline: none;
+  font-family: inherit;
+  font-size: 12px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.delivery-form-field select {
+  cursor: pointer;
+}
+
+.delivery-form-field select:focus,
+.delivery-form-field input:focus {
+  border-color: var(--delivery-gold);
+  box-shadow: 0 0 0 3px rgba(182, 138, 69, 0.12);
+}
+
+.delivery-form-field input::placeholder {
+  color: #aaa;
+}
+
+.delivery-form-field small {
+  color: var(--delivery-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.delivery-readonly-value {
+  min-width: 0;
+  min-height: 44px;
+  padding: 12px 13px;
+  color: #656565;
+  background: #f8f8f7;
+  border: 1px solid #eceae5;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* =========================================
+   ASSIGN BUTTON
+========================================= */
+
+.delivery-assign-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 49px;
+  margin-top: 7px;
+  padding: 12px 17px;
+  color: #fff;
+  background: linear-gradient(135deg, #b68a45, #987039);
+  border: none;
+  border-radius: 10px;
+  box-shadow: 0 5px 13px rgba(150, 109, 47, 0.19);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.delivery-assign-button:hover:not(:disabled) {
+  background: linear-gradient(135deg, #a77b37, #89632d);
+  box-shadow: 0 7px 17px rgba(150, 109, 47, 0.25);
+  transform: translateY(-2px);
+}
+
+.delivery-assign-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.delivery-assign-button:focus-visible {
+  outline: 3px solid rgba(182, 138, 69, 0.35);
+  outline-offset: 3px;
+}
+
+.delivery-assign-button:disabled {
+  opacity: 0.48;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   EMPTY AND LOADING STATES
+========================================= */
+
+.delivery-assignment-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 270px;
+  padding: 35px 22px;
+  background: var(--delivery-card);
+  border: 1px dashed var(--delivery-border);
+  border-radius: 15px;
+  text-align: center;
+}
+
+.delivery-assignment-empty > svg {
+  box-sizing: content-box;
+  margin-bottom: 15px;
+  padding: 15px;
+  color: var(--delivery-gold);
+  background: var(--delivery-gold-light);
+  border-radius: 50%;
+}
+
+.delivery-assignment-empty h3 {
+  margin: 0 0 8px;
+  color: var(--delivery-text);
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.delivery-assignment-empty p {
+  max-width: 300px;
+  margin: 0;
+  color: var(--delivery-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   RESPONSIVE: TABLETS
+========================================= */
+
+@media (max-width: 1050px) {
+  .delivery-assignment-grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(270px, 0.9fr);
+    gap: 16px;
+  }
+
+  .delivery-assignment-form {
+    padding: 19px;
+  }
+
+  .delivery-task-card {
+    padding: 17px;
+  }
+}
+
+/* =========================================
+   RESPONSIVE: SMALL TABLETS
+========================================= */
+
+@media (max-width: 760px) {
+  .delivery-assignment-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .delivery-assignment-count {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .delivery-assignment-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .delivery-assignment-search {
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  .delivery-agent-count {
+    justify-content: flex-start;
+    width: fit-content;
+  }
+
+  .delivery-assignment-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .delivery-assignment-form {
+    position: static;
+  }
+}
+
+/* =========================================
+   RESPONSIVE: MOBILE
+========================================= */
+
+@media (max-width: 480px) {
+  .delivery-assignment-heading {
+    gap: 17px;
+    margin-bottom: 20px;
+  }
+
+  .delivery-assignment-heading h2 {
+    font-size: 23px;
+  }
+
+  .delivery-assignment-heading p {
+    font-size: 12px;
+  }
+
+  .delivery-assignment-count {
+    padding: 13px 15px;
+  }
+
+  .delivery-task-card {
+    padding: 15px;
+    border-radius: 12px;
+  }
+
+  .delivery-task-card-top {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .delivery-task-card-top span {
+    max-width: 100%;
+  }
+
+  .delivery-task-card h3 {
+    font-size: 17px;
+  }
+
+  .delivery-assignment-form {
+    padding: 17px;
+    border-radius: 12px;
+  }
+
+  .delivery-selected-summary {
+    padding: 14px;
+  }
+
+  .delivery-assign-button {
+    min-height: 47px;
+  }
+}
+
+/* =========================================
+   ACCESSIBILITY
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .delivery-assignment,
+  .delivery-assignment *,
+  .delivery-assignment *::before,
+  .delivery-assignment *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
