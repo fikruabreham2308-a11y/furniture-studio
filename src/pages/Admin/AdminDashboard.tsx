@@ -17,6 +17,7 @@ import AnalyticsReports from './sections/AnalyticsReports'
 import UserManagement from './sections/UserManagement'
 import SuperAdmin from './sections/SuperAdmin'
 import AdminSettings from './sections/AdminSettings'
+import EarningsManagement from './sections/EarningsManagement'
 
 import type { AdminSection } from './types/admin.types'
 
@@ -154,6 +155,8 @@ function AdminDashboard({ onLogout }: AdminDashboardProps) {
         return <AdminSettings />
         case 'Delivery Task Assignment':
        return <DeliveryTaskAssignment />
+       case 'Delivery Earnings Management':
+        return <EarningsManagement />
 
       default:
         return (

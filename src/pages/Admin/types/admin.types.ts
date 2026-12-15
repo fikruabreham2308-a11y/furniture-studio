@@ -10,11 +10,13 @@ export type AdminSection =
   | 'Customer Management'
   | 'Order Management'
   | 'Payments & Earnings'
+  | 'Delivery Task Assignment'
+  | 'Delivery Earnings Management'
   | 'Analytics & Reports'
   | 'User Management'
   | 'Super Admin'
-  | 'Delivery Task Assignment'
   | 'Admin Settings'
+
 /* =========================================
    ORDER TYPES
 ========================================= */
@@ -79,8 +81,6 @@ export interface AdminStat {
    PRODUCT MANAGEMENT TYPES
 ========================================= */
 
-
-
 export interface AdminProduct {
   id: string
   name: string
@@ -94,7 +94,6 @@ export interface AdminProduct {
   image?: string
   featured?: boolean
 }
-
 
 /* =========================================
    SELLER MANAGEMENT TYPES

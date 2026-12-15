@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Search,
   Filter,
@@ -21,8 +21,20 @@ import {
   XCircle,
 } from 'lucide-react'
 
+import {
+  collection,
+  doc,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  updateDoc,
+  where,
+} from 'firebase/firestore'
 
-import'./DeliveryManagement.css'
+import { db } from '../../../config/firebase'
+import { useAuth } from '../../../context/AuthContext'
+import './DeliveryManagement.css'
+
 type DeliveryStatus =
   | 'Picked Up'
   | 'In Transit'
@@ -45,110 +57,203 @@ interface ActiveDelivery {
   destination: string
   deliveryDate: string
   estimatedTime: string
-  deliveryFee: number
+  deliveryFee: number | null
   status: DeliveryStatus
   packageNote: string
   failureReason?: string
 }
 
-const initialDeliveries: ActiveDelivery[] = [
-  {
-    id: 'DEL-001',
-    orderId: '#FS-2041',
-    sellerName: 'Modern Living Furniture',
-    sellerType: 'External Seller',
-    productName: 'Modern Luxury Sofa',
-    quantity: 1,
-    customerName: 'Abebe Kebede',
-    customerPhone: '+251 912 345 678',
-    pickupLocation: 'Bole, Addis Ababa',
-    destination: 'CMC, Addis Ababa',
-    deliveryDate: 'Nov 28, 2026',
-    estimatedTime: '02:30 PM',
-    deliveryFee: 450,
-    status: 'In Transit',
-    packageNote: 'Large package. Handle carefully.',
-  },
-  {
-    id: 'DEL-002',
-    orderId: '#FS-2042',
-    sellerName: 'Furniture Studio',
-    sellerType: 'Furniture Studio',
-    productName: 'Luxury Dining Table',
-    quantity: 1,
-    customerName: 'Mekdes Tadesse',
-    customerPhone: '+251 913 456 789',
-    pickupLocation: 'Furniture Studio Warehouse, Addis Ababa',
-    destination: 'Hawassa, Sidama',
-    deliveryDate: 'Nov 28, 2026',
-    estimatedTime: '04:00 PM',
-    deliveryFee: 1200,
-    status: 'Picked Up',
-    packageNote: 'Fragile glass surface.',
-  },
-  {
-    id: 'DEL-003',
-    orderId: '#FS-2043',
-    sellerName: 'Royal Home Decor',
-    sellerType: 'External Seller',
-    productName: 'Bedroom Furniture Set',
-    quantity: 2,
-    customerName: 'Hana Girma',
-    customerPhone: '+251 915 222 444',
-    pickupLocation: 'Piassa, Addis Ababa',
-    destination: 'Bole, Addis Ababa',
-    deliveryDate: 'Nov 28, 2026',
-    estimatedTime: '01:00 PM',
-    deliveryFee: 350,
-    status: 'Arrived',
-    packageNote: 'Two packages. Confirm both items.',
-  },
-  {
-    id: 'DEL-004',
-    orderId: '#FS-2044',
-    sellerName: 'Furniture Studio',
-    sellerType: 'Furniture Studio',
-    productName: 'Modern Office Chair',
-    quantity: 1,
-    customerName: 'Dawit Alemu',
-    customerPhone: '+251 917 333 555',
-    pickupLocation: 'Furniture Studio Warehouse, Addis Ababa',
-    destination: 'Kazanchis, Addis Ababa',
-    deliveryDate: 'Nov 27, 2026',
-    estimatedTime: '11:30 AM',
-    deliveryFee: 250,
-    status: 'Delivered',
-    packageNote: 'Package delivered successfully.',
-  },
-  {
-    id: 'DEL-005',
-    orderId: '#FS-2045',
-    sellerName: 'Classic Furniture House',
-    sellerType: 'External Seller',
-    productName: 'Office Desk and Chair',
-    quantity: 2,
-    customerName: 'Samuel Bekele',
-    customerPhone: '+251 918 444 666',
-    pickupLocation: 'Megenagna, Addis Ababa',
-    destination: 'Adama, Oromia',
-    deliveryDate: 'Nov 27, 2026',
-    estimatedTime: '03:00 PM',
-    deliveryFee: 900,
-    status: 'Failed',
-    packageNote: 'Customer was unavailable.',
-    failureReason: 'Customer was not available at the destination.',
-  },
+const allowedStatuses: DeliveryStatus[] = [
+  'Picked Up',
+  'In Transit',
+  'Arrived',
+  'Delivered',
+  'Failed',
 ]
 
+const getString = (value: unknown, fallback: string): string => {
+  return typeof value === 'string' && value.trim()
+    ? value.trim()
+    : fallback
+}
+
+const getNumber = (value: unknown, fallback: number): number => {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? value
+    : fallback
+}
+
+const formatDeliveryDate = (value: unknown): string => {
+  if (!value) return 'Not specified'
+
+  let date: Date | null = null
+
+  if (value instanceof Date) {
+    date = value
+  } else if (
+    typeof value === 'object' &&
+    value !== null &&
+    'toDate' in value &&
+    typeof value.toDate === 'function'
+  ) {
+    date = value.toDate()
+  } else if (typeof value === 'string') {
+    date = new Date(value)
+  }
+
+  if (!date || Number.isNaN(date.getTime())) {
+    return 'Not specified'
+  }
+
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
 function DeliveryManagement() {
-  const [deliveries, setDeliveries] = useState<ActiveDelivery[]>(initialDeliveries)
+  const { firebaseUser } = useAuth()
+
+  const [deliveries, setDeliveries] = useState<ActiveDelivery[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [updatingId, setUpdatingId] = useState<string | null>(null)
+
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [sellerFilter, setSellerFilter] = useState('All')
-  const [selectedDelivery, setSelectedDelivery] = useState<ActiveDelivery | null>(null)
-  const [failureDelivery, setFailureDelivery] = useState<ActiveDelivery | null>(null)
+
+  const [selectedDelivery, setSelectedDelivery] =
+    useState<ActiveDelivery | null>(null)
+
+  const [failureDelivery, setFailureDelivery] =
+    useState<ActiveDelivery | null>(null)
+
   const [failureReason, setFailureReason] = useState('')
 
+  // REAL-TIME FIRESTORE DELIVERY LISTENER
+  useEffect(() => {
+    if (!firebaseUser?.uid) {
+      setDeliveries([])
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
+    setError('')
+
+    const assignmentsQuery = query(
+      collection(db, 'deliveryAssignments'),
+      where('deliveryAgentId', '==', firebaseUser.uid)
+    )
+
+    const unsubscribe = onSnapshot(
+      assignmentsQuery,
+      (snapshot) => {
+        const firebaseDeliveries: ActiveDelivery[] = snapshot.docs
+          .map((document) => {
+            const data = document.data()
+
+            const status = data.status as DeliveryStatus
+
+            if (!allowedStatuses.includes(status)) {
+              return null
+            }
+
+            const sellerType: SellerType =
+              data.sellerType === 'Furniture Studio'
+                ? 'Furniture Studio'
+                : 'External Seller'
+
+            const delivery: ActiveDelivery = {
+              id: document.id,
+              orderId: getString(
+                data.orderId,
+                `Order ${document.id.slice(0, 8)}`
+              ),
+              sellerName: getString(data.sellerName, 'Unknown Seller'),
+              sellerType,
+              productName: getString(
+                data.productName,
+                getString(data.itemSummary, 'Furniture Product')
+              ),
+              quantity: getNumber(data.quantity, 1),
+              customerName: getString(
+                data.customerName,
+                getString(data.customer, 'Customer')
+              ),
+              customerPhone: getString(data.customerPhone, ''),
+              pickupLocation: getString(
+                data.pickupLocation,
+                'Not specified'
+              ),
+              destination: getString(data.destination, 'Not specified'),
+              deliveryDate: formatDeliveryDate(data.date),
+              estimatedTime: getString(
+                data.estimatedTime,
+                'Not scheduled'
+              ),
+              deliveryFee:
+                typeof data.deliveryFee === 'number'
+                  ? data.deliveryFee
+                  : null,
+              status,
+              packageNote: getString(
+                data.packageNote,
+                'No package notes provided.'
+              ),
+              failureReason:
+                typeof data.failureReason === 'string'
+                  ? data.failureReason
+                  : undefined,
+            }
+
+            return delivery
+          })
+          .filter(
+            (delivery): delivery is ActiveDelivery =>
+              delivery !== null
+          )
+
+        setDeliveries(firebaseDeliveries)
+
+        setSelectedDelivery((previous) =>
+          previous
+            ? firebaseDeliveries.find(
+                (item) => item.id === previous.id
+              ) ?? null
+            : null
+        )
+
+        setFailureDelivery((previous) =>
+          previous
+            ? firebaseDeliveries.find(
+                (item) => item.id === previous.id
+              ) ?? null
+            : null
+        )
+
+        setLoading(false)
+        setError('')
+      },
+      (firebaseError) => {
+        console.error(
+          'Error loading delivery assignments:',
+          firebaseError
+        )
+
+        setError(
+          'Unable to load delivery assignments. Check your connection and Firestore permissions.'
+        )
+        setLoading(false)
+      }
+    )
+
+    return () => unsubscribe()
+  }, [firebaseUser?.uid])
+
+  // SEARCH AND FILTER
   const filteredDeliveries = useMemo(() => {
     return deliveries.filter((delivery) => {
       const search = searchTerm.toLowerCase()
@@ -171,13 +276,18 @@ function DeliveryManagement() {
     })
   }, [deliveries, searchTerm, statusFilter, sellerFilter])
 
+  // FIRESTORE-BASED STATISTICS
   const stats = useMemo(() => ({
     total: deliveries.length,
     active: deliveries.filter((item) =>
       ['Picked Up', 'In Transit', 'Arrived'].includes(item.status)
     ).length,
-    delivered: deliveries.filter((item) => item.status === 'Delivered').length,
-    failed: deliveries.filter((item) => item.status === 'Failed').length,
+    delivered: deliveries.filter(
+      (item) => item.status === 'Delivered'
+    ).length,
+    failed: deliveries.filter(
+      (item) => item.status === 'Failed'
+    ).length,
   }), [deliveries])
 
   const getStatusClass = (status: DeliveryStatus) => {
@@ -197,7 +307,9 @@ function DeliveryManagement() {
     }
   }
 
-  const getNextStatus = (status: DeliveryStatus): DeliveryStatus | null => {
+  const getNextStatus = (
+    status: DeliveryStatus
+  ): DeliveryStatus | null => {
     switch (status) {
       case 'Picked Up':
         return 'In Transit'
@@ -223,14 +335,15 @@ function DeliveryManagement() {
     }
   }
 
-  const updateDeliveryStatus = (
+  // UPDATE STATUS DIRECTLY IN FIRESTORE
+  const updateDeliveryStatus = async (
     id: string,
     status: DeliveryStatus,
     reason?: string
   ) => {
     const delivery = deliveries.find((item) => item.id === id)
 
-    if (!delivery) return
+    if (!delivery || updatingId) return
 
     if (status === 'Failed' && !reason?.trim()) {
       window.alert('Please provide a reason for the failed delivery.')
@@ -247,24 +360,37 @@ function DeliveryManagement() {
 
     if (!confirmed) return
 
-    const updatedDelivery = {
-      ...delivery,
-      status,
-      ...(status === 'Failed' ? { failureReason: reason?.trim() } : {}),
-    }
+    setUpdatingId(id)
 
-    setDeliveries((previous) =>
-      previous.map((item) =>
-        item.id === id ? updatedDelivery : item
+    try {
+      const assignmentRef = doc(db, 'deliveryAssignments', id)
+
+      const updateData: {
+        status: DeliveryStatus
+        updatedAt: ReturnType<typeof serverTimestamp>
+        failureReason?: string
+      } = {
+        status,
+        updatedAt: serverTimestamp(),
+      }
+
+      if (status === 'Failed') {
+        updateData.failureReason = reason!.trim()
+      }
+
+      await updateDoc(assignmentRef, updateData)
+
+      setFailureDelivery(null)
+      setFailureReason('')
+    } catch (updateError) {
+      console.error('Delivery status update failed:', updateError)
+
+      window.alert(
+        'Unable to update delivery status. Check your Firestore security rules and internet connection.'
       )
-    )
-
-    setSelectedDelivery((previous) =>
-      previous?.id === id ? updatedDelivery : previous
-    )
-
-    setFailureDelivery(null)
-    setFailureReason('')
+    } finally {
+      setUpdatingId(null)
+    }
   }
 
   const handleNextAction = (delivery: ActiveDelivery) => {
@@ -272,32 +398,7 @@ function DeliveryManagement() {
 
     if (!nextStatus) return
 
-    if (nextStatus === 'Delivered') {
-      const confirmed = window.confirm(
-        'Confirm that the customer has received the package?'
-      )
-
-      if (!confirmed) return
-
-      const updatedDelivery = {
-        ...delivery,
-        status: 'Delivered' as DeliveryStatus,
-      }
-
-      setDeliveries((previous) =>
-        previous.map((item) =>
-          item.id === delivery.id ? updatedDelivery : item
-        )
-      )
-
-      setSelectedDelivery((previous) =>
-        previous?.id === delivery.id ? updatedDelivery : previous
-      )
-
-      return
-    }
-
-    updateDeliveryStatus(delivery.id, nextStatus)
+    void updateDeliveryStatus(delivery.id, nextStatus)
   }
 
   const handleFailureSubmit = () => {
@@ -308,7 +409,7 @@ function DeliveryManagement() {
       return
     }
 
-    updateDeliveryStatus(
+    void updateDeliveryStatus(
       failureDelivery.id,
       'Failed',
       failureReason
@@ -453,13 +554,33 @@ function DeliveryManagement() {
           <h3>Assigned Deliveries</h3>
           <p>Manage packages assigned to your delivery account.</p>
         </div>
-        <span>{filteredDeliveries.length} deliveries found</span>
+        <span>
+          {loading
+            ? 'Loading deliveries...'
+            : `${filteredDeliveries.length} deliveries found`}
+        </span>
       </div>
 
       {/* DELIVERY CARDS */}
       <div className="delivery-management-grid">
 
-        {filteredDeliveries.length > 0 ? (
+        {loading ? (
+          <div className="delivery-management-empty">
+            <div>
+              <Clock size={30} />
+            </div>
+            <h3>Loading deliveries</h3>
+            <p>Connecting to your Firebase assignments...</p>
+          </div>
+        ) : error ? (
+          <div className="delivery-management-empty">
+            <div>
+              <AlertCircle size={30} />
+            </div>
+            <h3>Unable to load deliveries</h3>
+            <p>{error}</p>
+          </div>
+        ) : filteredDeliveries.length > 0 ? (
           filteredDeliveries.map((delivery) => {
             const nextAction = getNextAction(delivery.status)
 
@@ -541,13 +662,15 @@ function DeliveryManagement() {
                     <strong>{delivery.customerName}</strong>
                   </div>
 
-                  <a
-                    href={`tel:${delivery.customerPhone.replace(/\s/g, '')}`}
-                    className="delivery-management-call"
-                    title="Call customer"
-                  >
-                    <Phone size={15} />
-                  </a>
+                  {delivery.customerPhone && (
+                    <a
+                      href={`tel:${delivery.customerPhone.replace(/\s/g, '')}`}
+                      className="delivery-management-call"
+                      title="Call customer"
+                    >
+                      <Phone size={15} />
+                    </a>
+                  )}
                 </div>
 
                 {/* DELIVERY META */}
@@ -562,7 +685,11 @@ function DeliveryManagement() {
                   </div>
                   <div>
                     <span>Fee:</span>
-                    <strong>ETB {delivery.deliveryFee.toLocaleString()}</strong>
+                    <strong>
+                      {delivery.deliveryFee === null
+                        ? 'Not specified'
+                        : `ETB ${delivery.deliveryFee.toLocaleString()}`}
+                    </strong>
                   </div>
                 </div>
 
@@ -594,12 +721,13 @@ function DeliveryManagement() {
                       type="button"
                       className="delivery-management-primary"
                       onClick={() => handleNextAction(delivery)}
+                      disabled={updatingId === delivery.id || updatingId !== null}
                     >
                       {delivery.status === 'Picked Up' && <Truck size={15} />}
                       {delivery.status === 'In Transit' && <MapPin size={15} />}
                       {delivery.status === 'Arrived' && <CheckCircle2 size={15} />}
-                      {nextAction}
-                      <ArrowRight size={15} />
+                      {updatingId === delivery.id ? 'Updating...' : nextAction}
+                      {updatingId !== delivery.id && <ArrowRight size={15} />}
                     </button>
                   ) : delivery.status === 'Delivered' ? (
                     <span className="delivery-management-completed">
@@ -619,6 +747,7 @@ function DeliveryManagement() {
                       className="delivery-management-fail-button"
                       onClick={() => openFailureDialog(delivery)}
                       title="Report failed delivery"
+                      disabled={updatingId !== null}
                     >
                       <XCircle size={15} />
                     </button>
@@ -635,7 +764,10 @@ function DeliveryManagement() {
               <Truck size={30} />
             </div>
             <h3>No deliveries found</h3>
-            <p>Try changing your search term or selected filters.</p>
+            <p>
+              No matching Firebase deliveries were found. Check your
+              assignments or change your search filters.
+            </p>
           </div>
         )}
 
@@ -718,7 +850,9 @@ function DeliveryManagement() {
                 </div>
                 <div>
                   <span>Customer phone</span>
-                  <strong>{selectedDelivery.customerPhone}</strong>
+                  <strong>
+                    {selectedDelivery.customerPhone || 'Not specified'}
+                  </strong>
                 </div>
                 <div>
                   <span>Destination</span>
@@ -742,7 +876,11 @@ function DeliveryManagement() {
                 </div>
                 <div>
                   <span>Delivery fee</span>
-                  <strong>ETB {selectedDelivery.deliveryFee.toLocaleString()}</strong>
+                  <strong>
+                    {selectedDelivery.deliveryFee === null
+                      ? 'Not specified'
+                      : `ETB ${selectedDelivery.deliveryFee.toLocaleString()}`}
+                  </strong>
                 </div>
               </div>
 
@@ -776,7 +914,9 @@ function DeliveryManagement() {
       {failureDelivery && (
         <div
           className="delivery-management-modal-overlay"
-          onClick={() => setFailureDelivery(null)}
+          onClick={() => {
+            if (!updatingId) setFailureDelivery(null)
+          }}
         >
           <div
             className="delivery-failure-modal"
@@ -795,6 +935,7 @@ function DeliveryManagement() {
                 type="button"
                 onClick={() => setFailureDelivery(null)}
                 aria-label="Close failure form"
+                disabled={updatingId !== null}
               >
                 <X size={19} />
               </button>
@@ -816,6 +957,7 @@ function DeliveryManagement() {
               placeholder="Explain why the delivery could not be completed..."
               value={failureReason}
               onChange={(event) => setFailureReason(event.target.value)}
+              disabled={updatingId !== null}
             />
 
             <div className="delivery-failure-actions">
@@ -823,6 +965,7 @@ function DeliveryManagement() {
                 type="button"
                 className="delivery-failure-cancel"
                 onClick={() => setFailureDelivery(null)}
+                disabled={updatingId !== null}
               >
                 Cancel
               </button>
@@ -830,10 +973,12 @@ function DeliveryManagement() {
                 type="button"
                 className="delivery-failure-submit"
                 onClick={handleFailureSubmit}
-                disabled={!failureReason.trim()}
+                disabled={!failureReason.trim() || updatingId !== null}
               >
                 <XCircle size={16} />
-                Submit Failed Delivery
+                {updatingId === failureDelivery.id
+                  ? 'Saving...'
+                  : 'Submit Failed Delivery'}
               </button>
             </div>
 

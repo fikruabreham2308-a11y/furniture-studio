@@ -1,0 +1,289 @@
+
+.delivery-earnings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: var(--admin-text, #252525);
+}
+
+.earnings-heading h2 {
+  margin: 0 0 7px;
+  font-size: 24px;
+}
+
+.earnings-heading p,
+.earnings-form-card > p,
+.earnings-table-heading p {
+  margin: 0;
+  color: #777;
+  font-size: 14px;
+}
+
+.earnings-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.earnings-stat-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #eee;
+  border-radius: 12px;
+}
+
+.earnings-stat-card span {
+  color: #777;
+  font-size: 13px;
+}
+
+.earnings-stat-card strong {
+  font-size: 21px;
+}
+
+.earnings-stat-card > svg {
+  position: absolute;
+  top: 20px;
+  right: 18px;
+  width: 23px;
+  height: 23px;
+  color: #b18a43;
+}
+
+.earnings-form-card,
+.earnings-table-card {
+  padding: 22px;
+  background: #fff;
+  border: 1px solid #eee;
+  border-radius: 12px;
+}
+
+.earnings-form-card h3,
+.earnings-table-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.earnings-form-card h3 svg {
+  color: #b18a43;
+}
+
+.earnings-form-card > p {
+  margin-bottom: 20px;
+}
+
+.earnings-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+}
+
+.earnings-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.earnings-form-grid input,
+.earnings-form-grid select,
+.earnings-table select,
+.earnings-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+  background: #fff;
+  color: #333;
+  font: inherit;
+  outline: none;
+}
+
+.earnings-form-grid input:focus,
+.earnings-form-grid select:focus,
+.earnings-table select:focus,
+.earnings-search input:focus {
+  border-color: #b18a43;
+}
+
+.earnings-full-width {
+  grid-column: 1 / -1;
+}
+
+.earnings-selected-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 20px;
+  padding: 15px;
+  background: #faf8f3;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.earnings-selected-info strong {
+  color: #9a7435;
+}
+
+.earnings-submit-button {
+  margin-top: 20px;
+  padding: 12px 19px;
+  border: none;
+  border-radius: 7px;
+  background: #a98442;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.earnings-submit-button:hover {
+  background: #8f6d33;
+}
+
+.earnings-submit-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.earnings-empty-note,
+.earnings-no-records {
+  padding: 18px;
+  color: #777;
+  text-align: center;
+}
+
+.earnings-table-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.earnings-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 290px);
+  padding-left: 10px;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+}
+
+.earnings-search svg {
+  flex-shrink: 0;
+  color: #777;
+}
+
+.earnings-search input {
+  border: none;
+}
+
+.earnings-table-scroll {
+  overflow-x: auto;
+}
+
+.earnings-table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.earnings-table th,
+.earnings-table td {
+  padding: 14px 12px;
+  border-bottom: 1px solid #eee;
+  text-align: left;
+}
+
+.earnings-table th {
+  background: #fafafa;
+  color: #666;
+  font-weight: 600;
+}
+
+.earnings-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.earnings-status.pending {
+  background: #fff3d8;
+  color: #946515;
+}
+
+.earnings-status.processing {
+  background: #e8f0ff;
+  color: #315b9b;
+}
+
+.earnings-status.paid {
+  background: #e4f6e9;
+  color: #28713d;
+}
+
+.earnings-table select {
+  min-width: 120px;
+  padding: 7px;
+}
+
+.earnings-alert {
+  padding: 12px 15px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.earnings-alert.error {
+  background: #fff0f0;
+  color: #a52a2a;
+}
+
+.earnings-alert.success {
+  background: #eaf7ed;
+  color: #28713d;
+}
+
+.earnings-loading {
+  padding: 30px;
+  text-align: center;
+  color: #777;
+}
+
+@media (max-width: 1000px) {
+  .earnings-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .earnings-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .earnings-full-width {
+    grid-column: auto;
+  }
+
+  .earnings-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .earnings-form-card,
+  .earnings-table-card {
+    padding: 15px;
+  }
+}

@@ -1,5 +1,15 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+
+import {
+  collection,
+  onSnapshot,
+  query,
+  where,
+} from 'firebase/firestore'
+
+import { db } from '../../../config/firebase'
+import { useAuth } from '../../../context/AuthContext'
 import {
   Search,
   MapPin,
@@ -7,7 +17,6 @@ import {
   Navigation,
   Route,
   Truck,
- 
   Store,
   UserRound,
   Phone,
@@ -17,9 +26,7 @@ import {
   X,
   ExternalLink,
   LocateFixed,
- 
   CheckCircle2,
-
   Filter,
   Layers,
   Compass,
@@ -35,6 +42,7 @@ type RouteStatus =
   | 'Arrived'
   | 'Delivered'
   | 'Failed'
+  | 'Cancelled'
 
 interface PickupStop {
   sellerName: string
@@ -66,164 +74,6 @@ interface DeliveryRoute {
   estimatedTime: string
 }
 
-const initialRoutes: DeliveryRoute[] = [
-  {
-    id: 'ROUTE-001',
-    orderId: '#FS-2041',
-    customerName: 'Abebe Kebede',
-    customerPhone: '+251 911 234 567',
-    destination: 'Bole, Addis Ababa',
-    destinationLandmark: 'Near Bole Medhanialem Church',
-    region: 'Addis Ababa',
-    city: 'Addis Ababa',
-    subCity: 'Bole',
-    deliveryInstructions: 'Please call before arriving. The building has a blue entrance.',
-    pickups: [
-      {
-        sellerName: 'Modern Living Furniture',
-        sellerType: 'External Seller',
-        address: 'Bole Road, Addis Ababa',
-        landmark: 'Near Edna Mall',
-        contactName: 'Seller Representative',
-        phone: '+251 911 111 222',
-        products: 'Modern Luxury Sofa',
-        status: 'Picked Up',
-      },
-      {
-        sellerName: 'Furniture Studio',
-        sellerType: 'Furniture Studio',
-        address: 'Megenagna, Addis Ababa',
-        landmark: 'Near Megenagna Bus Station',
-        contactName: 'Warehouse Manager',
-        phone: '+251 922 222 333',
-        products: 'Wooden Coffee Table',
-        status: 'Picked Up',
-      },
-    ],
-    status: 'In Transit',
-    deliveryDate: 'Nov 28, 2026',
-    deliveryTime: '10:30 AM',
-    distance: '12 km',
-    estimatedTime: '35 minutes',
-  },
-  {
-    id: 'ROUTE-002',
-    orderId: '#FS-2042',
-    customerName: 'Mekdes Tadesse',
-    customerPhone: '+251 922 345 678',
-    destination: 'Adama, Oromia',
-    destinationLandmark: 'Near Adama University',
-    region: 'Oromia',
-    city: 'Adama',
-    subCity: 'Bole Area',
-    deliveryInstructions: 'Contact me when you reach the main road.',
-    pickups: [
-      {
-        sellerName: 'Furniture Studio',
-        sellerType: 'Furniture Studio',
-        address: 'Furniture Studio Warehouse, Addis Ababa',
-        landmark: 'Main warehouse entrance',
-        contactName: 'Warehouse Manager',
-        phone: '+251 922 222 333',
-        products: 'Wooden Dining Table',
-        status: 'Ready for Pickup',
-      },
-    ],
-    status: 'Accepted',
-    deliveryDate: 'Nov 28, 2026',
-    deliveryTime: '12:00 PM',
-    distance: '99 km',
-    estimatedTime: '2 hours',
-  },
-  {
-    id: 'ROUTE-003',
-    orderId: '#FS-2043',
-    customerName: 'Hana Girma',
-    customerPhone: '+251 933 456 789',
-    destination: 'Piassa, Addis Ababa',
-    destinationLandmark: 'Near St. George Cathedral',
-    region: 'Addis Ababa',
-    city: 'Addis Ababa',
-    subCity: 'Arada',
-    deliveryInstructions: 'Please ask for the reception desk when you arrive.',
-    pickups: [
-      {
-        sellerName: 'Royal Home Decor',
-        sellerType: 'External Seller',
-        address: 'Piassa Market Area, Addis Ababa',
-        landmark: 'Near the main market entrance',
-        contactName: 'Store Manager',
-        phone: '+251 933 333 444',
-        products: 'Luxury Bedroom Set',
-        status: 'Picked Up',
-      },
-    ],
-    status: 'Arrived',
-    deliveryDate: 'Nov 28, 2026',
-    deliveryTime: '1:30 PM',
-    distance: '8 km',
-    estimatedTime: '25 minutes',
-  },
-  {
-    id: 'ROUTE-004',
-    orderId: '#FS-2044',
-    customerName: 'Dawit Alemu',
-    customerPhone: '+251 944 567 890',
-    destination: 'CMC, Addis Ababa',
-    destinationLandmark: 'Near CMC Michael Church',
-    region: 'Addis Ababa',
-    city: 'Addis Ababa',
-    subCity: 'Yeka',
-    deliveryInstructions: 'Call my phone when you reach the gate.',
-    pickups: [
-      {
-        sellerName: 'Furniture Studio',
-        sellerType: 'Furniture Studio',
-        address: 'Furniture Studio Warehouse, Addis Ababa',
-        landmark: 'Main warehouse entrance',
-        contactName: 'Warehouse Manager',
-        phone: '+251 922 222 333',
-        products: 'Executive Office Chair',
-        status: 'Picked Up',
-      },
-    ],
-    status: 'Delivered',
-    deliveryDate: 'Nov 27, 2026',
-    deliveryTime: '3:00 PM',
-    distance: '15 km',
-    estimatedTime: '40 minutes',
-  },
-  {
-    id: 'ROUTE-005',
-    orderId: '#FS-2045',
-    customerName: 'Samuel Bekele',
-    customerPhone: '+251 955 678 901',
-    destination: 'Bahir Dar, Amhara',
-    destinationLandmark: 'Near Bahir Dar Stadium',
-    region: 'Amhara',
-    city: 'Bahir Dar',
-    subCity: 'Central Area',
-    deliveryInstructions: 'Customer requested delivery after 2:00 PM.',
-    pickups: [
-      {
-        sellerName: 'Classic Furniture House',
-        sellerType: 'External Seller',
-        address: 'Megenagna, Addis Ababa',
-        landmark: 'Near Megenagna Bus Station',
-        contactName: 'Store Manager',
-        phone: '+251 955 555 666',
-        products: 'Classic Wooden Wardrobe',
-        status: 'Ready for Pickup',
-      },
-    ],
-    status: 'Assigned',
-    deliveryDate: 'Nov 28, 2026',
-    deliveryTime: '2:30 PM',
-    distance: '565 km',
-    estimatedTime: '8 hours',
-  },
-]
-
 const statusOptions = [
   'All',
   'Assigned',
@@ -233,7 +83,89 @@ const statusOptions = [
   'Arrived',
   'Delivered',
   'Failed',
+  'Cancelled',
 ]
+
+const validStatuses: RouteStatus[] = [
+  'Assigned',
+  'Accepted',
+  'Picked Up',
+  'In Transit',
+  'Arrived',
+  'Delivered',
+  'Failed',
+  'Cancelled',
+]
+
+function getText(value: unknown, fallback = 'Not available'): string {
+  if (typeof value === 'string' && value.trim()) {
+    return value.trim()
+  }
+
+  if (typeof value === 'number') {
+    return String(value)
+  }
+
+  return fallback
+}
+
+function formatDate(value: unknown): string {
+  if (!value) return 'Not scheduled'
+
+  try {
+    let date: Date
+
+    if (
+      typeof value === 'object' &&
+      value !== null &&
+      'toDate' in value &&
+      typeof value.toDate === 'function'
+    ) {
+      date = value.toDate()
+    } else {
+      date = new Date(value as string | number)
+    }
+
+    if (Number.isNaN(date.getTime())) {
+      return getText(value, 'Not scheduled')
+    }
+
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    })
+  } catch {
+    return 'Not scheduled'
+  }
+}
+
+function getRouteStatus(value: unknown): RouteStatus {
+  if (
+    typeof value === 'string' &&
+    validStatuses.includes(value as RouteStatus)
+  ) {
+    return value as RouteStatus
+  }
+
+  return 'Assigned'
+}
+
+function getPickupStatus(
+  status: RouteStatus,
+): PickupStop['status'] {
+  if (
+    ['Picked Up', 'In Transit', 'Arrived', 'Delivered'].includes(status)
+  ) {
+    return 'Picked Up'
+  }
+
+  if (status === 'Assigned' || status === 'Accepted') {
+    return 'Ready for Pickup'
+  }
+
+  return 'Pending'
+}
 
 function getStatusClass(status: RouteStatus) {
   switch (status) {
@@ -251,22 +183,191 @@ function getStatusClass(status: RouteStatus) {
       return 'delivered'
     case 'Failed':
       return 'failed'
+    case 'Cancelled':
+      return 'cancelled'
     default:
       return 'assigned'
   }
 }
 
+function mapAssignmentToRoute(
+  id: string,
+  data: Record<string, unknown>,
+): DeliveryRoute {
+  const status = getRouteStatus(data.status)
+
+  const sellerType =
+    data.sellerType === 'External Seller'
+      ? 'External Seller'
+      : 'Furniture Studio'
+
+  const rawOrderId = getText(data.orderId, 'Unknown Order')
+
+  const orderId = rawOrderId.startsWith('#')
+    ? rawOrderId
+    : `#${rawOrderId}`
+
+  const productName = getText(data.productName, 'Product not specified')
+  const itemSummary = getText(data.itemSummary, productName)
+  const quantity = data.quantity
+
+  const products =
+    quantity !== undefined && quantity !== null
+      ? `${itemSummary} (Quantity: ${quantity})`
+      : itemSummary
+
+  const customerName = getText(
+    data.customerName || data.customer,
+    'Customer not provided',
+  )
+
+  const pickup: PickupStop = {
+    sellerName: getText(data.sellerName, 'Seller not provided'),
+    sellerType,
+    address: getText(data.pickupLocation, 'Not provided'),
+    landmark: getText(data.pickupLandmark || data.landmark),
+    contactName: getText(data.sellerName, 'Not provided'),
+    phone: getText(data.sellerPhone),
+    products,
+    status: getPickupStatus(status),
+  }
+
+  return {
+    id: `ROUTE-${id.slice(0, 8).toUpperCase()}`,
+    orderId,
+    customerName,
+    customerPhone: getText(data.customerPhone),
+    destination: getText(data.destination, 'Destination not provided'),
+    destinationLandmark: getText(data.destinationLandmark || data.landmark),
+    region: getText(data.region),
+    city: getText(data.city),
+    subCity: getText(data.subCity),
+    deliveryInstructions: getText(data.deliveryInstructions),
+    pickups: [pickup],
+    status,
+    deliveryDate: formatDate(data.date),
+    deliveryTime: getText(data.deliveryTime, 'Not scheduled'),
+    distance: getText(data.distance),
+    estimatedTime: getText(data.estimatedTime),
+  }
+}
+
 function openGoogleMaps(address: string) {
-  const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
-  window.open(url, '_blank', 'noopener,noreferrer')
+  if (!address || address === 'Not provided' ||
+      address === 'Not available' ||
+      address === 'Destination not provided') {
+    return
+  }
+
+  const params = new URLSearchParams({
+    api: '1',
+    query: address,
+  })
+
+  window.open(
+    `https://www.google.com/maps/search/?${params.toString()}`,
+    '_blank',
+    'noopener,noreferrer',
+  )
+}
+
+function openRouteDirections(route: DeliveryRoute) {
+  const destination = route.destination
+
+  if (
+    !destination ||
+    destination === 'Destination not provided'
+  ) {
+    return
+  }
+
+  const origin = route.pickups[0]?.address
+
+  if (!origin || origin === 'Not provided') {
+    openGoogleMaps(destination)
+    return
+  }
+
+  const params = new URLSearchParams({
+    api: '1',
+    origin,
+    destination,
+    travelmode: 'driving',
+  })
+
+  window.open(
+    `https://www.google.com/maps/dir/?${params.toString()}`,
+    '_blank',
+    'noopener,noreferrer',
+  )
 }
 
 function RouteLocation() {
-  const [routes] = useState<DeliveryRoute[]>(initialRoutes)
+  const { firebaseUser } = useAuth()
+
+  const [routes, setRoutes] = useState<DeliveryRoute[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedStatus, setSelectedStatus] = useState('All')
   const [selectedRoute, setSelectedRoute] =
     useState<DeliveryRoute | null>(null)
+
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  // =====================================
+  // FIRESTORE REAL-TIME ROUTE LISTENER
+  // =====================================
+
+  useEffect(() => {
+    if (!firebaseUser) {
+      setRoutes([])
+      setLoading(false)
+      setError('Please sign in to view your assigned routes.')
+      return
+    }
+
+    setLoading(true)
+    setError('')
+
+    const assignmentsQuery = query(
+      collection(db, 'deliveryAssignments'),
+      where('deliveryAgentId', '==', firebaseUser.uid),
+    )
+
+    const unsubscribe = onSnapshot(
+      assignmentsQuery,
+      (snapshot) => {
+        const routeData = snapshot.docs.map((document) =>
+          mapAssignmentToRoute(
+            document.id,
+            document.data() as Record<string, unknown>,
+          ),
+        )
+
+        setRoutes(routeData)
+        setLoading(false)
+        setError('')
+      },
+      (firebaseError) => {
+        console.error(
+          'Route Location Firestore error:',
+          firebaseError,
+        )
+
+        setError(
+          'Unable to load your delivery routes. Please check your connection or permissions.',
+        )
+
+        setLoading(false)
+      },
+    )
+
+    return () => unsubscribe()
+  }, [firebaseUser])
+
+  // =====================================
+  // SEARCH AND FILTER
+  // =====================================
 
   const filteredRoutes = useMemo(() => {
     const search = searchTerm.toLowerCase().trim()
@@ -277,28 +378,32 @@ function RouteLocation() {
         route.customerName.toLowerCase().includes(search) ||
         route.destination.toLowerCase().includes(search) ||
         route.id.toLowerCase().includes(search) ||
-        route.pickups.some((pickup) =>
-          pickup.sellerName.toLowerCase().includes(search) ||
-          pickup.address.toLowerCase().includes(search),
+        route.pickups.some(
+          (pickup) =>
+            pickup.sellerName.toLowerCase().includes(search) ||
+            pickup.address.toLowerCase().includes(search),
         )
 
       const matchesStatus =
-        selectedStatus === 'All' || route.status === selectedStatus
+        selectedStatus === 'All' ||
+        route.status === selectedStatus
 
       return matchesSearch && matchesStatus
     })
   }, [routes, searchTerm, selectedStatus])
 
+  // =====================================
+  // STATISTICS
+  // =====================================
+
   const activeRoutes = routes.filter(
     (route) =>
-      !['Delivered', 'Failed'].includes(route.status),
+      !['Delivered', 'Failed', 'Cancelled'].includes(route.status),
   ).length
 
   const completedRoutes = routes.filter(
     (route) => route.status === 'Delivered',
   ).length
-
-  
 
   const pendingPickupStops = routes.reduce(
     (total, route) =>
@@ -492,6 +597,19 @@ function RouteLocation() {
 
       </div>
 
+      {/* LOADING AND ERROR */}
+      {loading && (
+        <p role="status">
+          Loading your assigned delivery routes...
+        </p>
+      )}
+
+      {error && (
+        <p role="alert">
+          {error}
+        </p>
+      )}
+
       {/* ROUTE LIST HEADER */}
       <div className="route-location-list-header">
         <div>
@@ -507,7 +625,7 @@ function RouteLocation() {
       {/* ROUTE CARDS */}
       <div className="route-location-grid">
 
-        {filteredRoutes.length > 0 ? (
+        {!loading && !error && filteredRoutes.length > 0 ? (
           filteredRoutes.map((route) => (
             <article
               className="route-location-card"
@@ -543,13 +661,15 @@ function RouteLocation() {
                   <small>{route.customerPhone}</small>
                 </div>
 
-                <a
-                  href={`tel:${route.customerPhone.replace(/\s/g, '')}`}
-                  className="route-location-call"
-                  aria-label={`Call ${route.customerName}`}
-                >
-                  <Phone size={16} />
-                </a>
+                {route.customerPhone !== 'Not available' && (
+                  <a
+                    href={`tel:${route.customerPhone.replace(/\s/g, '')}`}
+                    className="route-location-call"
+                    aria-label={`Call ${route.customerName}`}
+                  >
+                    <Phone size={16} />
+                  </a>
+                )}
 
               </div>
 
@@ -661,34 +781,10 @@ function RouteLocation() {
                 <button
                   type="button"
                   className="route-location-navigate"
-                  onClick={() => {
-                    const destination = encodeURIComponent(
-                      route.destination,
-                    )
-
-                    const origin = encodeURIComponent(
-                      route.pickups[0]?.address || route.destination,
-                    )
-
-                    const waypoints = route.pickups
-                      .slice(1)
-                      .map((pickup) => encodeURIComponent(pickup.address))
-                      .join('|')
-
-                    const waypointQuery = waypoints
-                      ? `&waypoints=${waypoints}`
-                      : ''
-
-                    const url =
-                      `https://www.google.com/maps/dir/?api=1&origin=${origin}` +
-                      `&destination=${destination}${waypointQuery}&travelmode=driving`
-
-                    window.open(
-                      url,
-                      '_blank',
-                      'noopener,noreferrer',
-                    )
-                  }}
+                  onClick={() => openRouteDirections(route)}
+                  disabled={
+                    route.destination === 'Destination not provided'
+                  }
                 >
                   <Navigation size={15} />
                   Open Directions
@@ -700,17 +796,20 @@ function RouteLocation() {
             </article>
           ))
         ) : (
-          <div className="route-location-empty">
-            <div>
-              <Route size={30} />
+          !loading &&
+          !error && (
+            <div className="route-location-empty">
+              <div>
+                <Route size={30} />
+              </div>
+
+              <h3>No Routes Found</h3>
+
+              <p>
+                No delivery routes match your search or selected filter.
+              </p>
             </div>
-
-            <h3>No Routes Found</h3>
-
-            <p>
-              No delivery routes match your search or selected filter.
-            </p>
-          </div>
+          )
         )}
 
       </div>
@@ -861,9 +960,12 @@ function RouteLocation() {
 
                 <button
                   type="button"
-                  onClick={() => openGoogleMaps(
-                    `${selectedRoute.destination}, ${selectedRoute.city}, ${selectedRoute.region}, Ethiopia`,
-                  )}
+                  onClick={() =>
+                    openGoogleMaps(selectedRoute.destination)
+                  }
+                  disabled={
+                    selectedRoute.destination === 'Destination not provided'
+                  }
                 >
                   <Navigation size={15} />
                   Open Customer Destination
@@ -909,30 +1011,10 @@ function RouteLocation() {
               <button
                 type="button"
                 className="route-location-modal-directions"
-                onClick={() => {
-                  const destination = encodeURIComponent(
-                    `${selectedRoute.destination}, ${selectedRoute.city}, Ethiopia`,
-                  )
-
-                  const origin = encodeURIComponent(
-                    selectedRoute.pickups[0]?.address || selectedRoute.destination,
-                  )
-
-                  const waypoints = selectedRoute.pickups
-                    .slice(1)
-                    .map((pickup) => encodeURIComponent(pickup.address))
-                    .join('|')
-
-                  const waypointQuery = waypoints
-                    ? `&waypoints=${waypoints}`
-                    : ''
-
-                  const url =
-                    `https://www.google.com/maps/dir/?api=1&origin=${origin}` +
-                    `&destination=${destination}${waypointQuery}&travelmode=driving`
-
-                  window.open(url, '_blank', 'noopener,noreferrer')
-                }}
+                onClick={() => openRouteDirections(selectedRoute)}
+                disabled={
+                  selectedRoute.destination === 'Destination not provided'
+                }
               >
                 <Navigation size={15} />
                 Open Full Route

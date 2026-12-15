@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Search,
   History,
@@ -22,6 +22,16 @@ import {
   ChevronDown,
 } from 'lucide-react'
 
+import {
+  collection,
+  onSnapshot,
+  query,
+  where,
+} from 'firebase/firestore'
+
+import { db } from '../../../config/firebase'
+import { useAuth } from '../../../context/AuthContext'
+
 import './DeliveryHistory.css'
 
 type HistoryStatus = 'Delivered' | 'Failed' | 'Cancelled'
@@ -41,7 +51,7 @@ interface DeliveryHistoryRecord {
   destination: string
   deliveryDate: string
   deliveryTime: string
-  deliveryFee: number
+  deliveryFee?: number
   status: HistoryStatus
   failureReason?: string
   deliveryNote?: string
@@ -49,148 +59,69 @@ interface DeliveryHistoryRecord {
   completedDate?: string
 }
 
-const initialHistory: DeliveryHistoryRecord[] = [
-  {
-    id: 'HIS-001',
-    orderId: '#FS-2044',
-    customerName: 'Dawit Alemu',
-    customerPhone: '+251 944 567 890',
-    sellerName: 'Furniture Studio',
-    sellerType: 'Furniture Studio',
-    productName: 'Executive Office Chair',
-    quantity: 1,
-    pickupLocation: 'Furniture Studio Warehouse, Addis Ababa',
-    destination: 'CMC, Addis Ababa',
-    deliveryDate: 'Nov 27, 2026',
-    deliveryTime: '03:00 PM',
-    deliveryFee: 450,
-    status: 'Delivered',
-    deliveryNote: 'Customer received the product successfully.',
-    assignedDate: 'Nov 27, 2026',
-    completedDate: 'Nov 27, 2026',
-  },
-  {
-    id: 'HIS-002',
-    orderId: '#FS-2039',
-    customerName: 'Samuel Bekele',
-    customerPhone: '+251 955 678 901',
-    sellerName: 'Classic Furniture House',
-    sellerType: 'External Seller',
-    productName: 'Classic Wooden Wardrobe',
-    quantity: 1,
-    pickupLocation: 'Megenagna, Addis Ababa',
-    destination: 'Bahir Dar, Amhara',
-    deliveryDate: 'Nov 26, 2026',
-    deliveryTime: '02:30 PM',
-    deliveryFee: 1200,
-    status: 'Failed',
-    failureReason: 'Customer was unavailable at the delivery address.',
-    deliveryNote: 'Customer requested another delivery attempt.',
-    assignedDate: 'Nov 26, 2026',
-  },
-  {
-    id: 'HIS-003',
-    orderId: '#FS-2038',
-    customerName: 'Hana Girma',
-    customerPhone: '+251 933 456 789',
-    sellerName: 'Royal Home Decor',
-    sellerType: 'External Seller',
-    productName: 'Luxury Bedroom Set',
-    quantity: 1,
-    pickupLocation: 'Piassa Market Area, Addis Ababa',
-    destination: 'Bole, Addis Ababa',
-    deliveryDate: 'Nov 25, 2026',
-    deliveryTime: '11:30 AM',
-    deliveryFee: 500,
-    status: 'Delivered',
-    deliveryNote: 'Package delivered in good condition.',
-    assignedDate: 'Nov 25, 2026',
-    completedDate: 'Nov 25, 2026',
-  },
-  {
-    id: 'HIS-004',
-    orderId: '#FS-2035',
-    customerName: 'Mekdes Tadesse',
-    customerPhone: '+251 922 345 678',
-    sellerName: 'Furniture Studio',
-    sellerType: 'Furniture Studio',
-    productName: 'Wooden Dining Table',
-    quantity: 1,
-    pickupLocation: 'Furniture Studio Warehouse, Addis Ababa',
-    destination: 'Adama, Oromia',
-    deliveryDate: 'Nov 24, 2026',
-    deliveryTime: '01:00 PM',
-    deliveryFee: 900,
-    status: 'Cancelled',
-    failureReason: 'Delivery assignment cancelled by the Super Admin.',
-    deliveryNote: 'The assignment was cancelled before pickup.',
-    assignedDate: 'Nov 24, 2026',
-  },
-  {
-    id: 'HIS-005',
-    orderId: '#FS-2032',
-    customerName: 'Abebe Kebede',
-    customerPhone: '+251 911 234 567',
-    sellerName: 'Modern Living Furniture',
-    sellerType: 'External Seller',
-    productName: 'Modern Luxury Sofa',
-    quantity: 1,
-    pickupLocation: 'Bole Road, Addis Ababa',
-    destination: 'Bole, Addis Ababa',
-    deliveryDate: 'Nov 23, 2026',
-    deliveryTime: '04:15 PM',
-    deliveryFee: 550,
-    status: 'Delivered',
-    deliveryNote: 'Customer confirmed successful delivery.',
-    assignedDate: 'Nov 23, 2026',
-    completedDate: 'Nov 23, 2026',
-  },
-  {
-    id: 'HIS-006',
-    orderId: '#FS-2029',
-    customerName: 'Tigist Worku',
-    customerPhone: '+251 966 123 456',
-    sellerName: 'Furniture Studio',
-    sellerType: 'Furniture Studio',
-    productName: 'Modern TV Stand',
-    quantity: 1,
-    pickupLocation: 'Furniture Studio Warehouse, Addis Ababa',
-    destination: 'Kazanchis, Addis Ababa',
-    deliveryDate: 'Nov 22, 2026',
-    deliveryTime: '10:00 AM',
-    deliveryFee: 400,
-    status: 'Delivered',
-    deliveryNote: 'Delivered successfully and customer was satisfied.',
-    assignedDate: 'Nov 22, 2026',
-    completedDate: 'Nov 22, 2026',
-  },
-  {
-    id: 'HIS-007',
-    orderId: '#FS-2026',
-    customerName: 'Yonas Tesfaye',
-    customerPhone: '+251 977 234 567',
-    sellerName: 'Urban Furniture Store',
-    sellerType: 'External Seller',
-    productName: 'Premium Office Desk',
-    quantity: 1,
-    pickupLocation: 'Megenagna, Addis Ababa',
-    destination: 'Sar Bet, Addis Ababa',
-    deliveryDate: 'Nov 20, 2026',
-    deliveryTime: '02:00 PM',
-    deliveryFee: 350,
-    status: 'Failed',
-    failureReason: 'The customer provided an incomplete delivery address.',
-    deliveryNote: 'Address clarification is required before another attempt.',
-    assignedDate: 'Nov 20, 2026',
-  },
-]
-
 const statusOptions = [
   'All',
   'Delivered',
   'Failed',
   'Cancelled',
 ]
+
+function getString(value: unknown, fallback = 'Not provided'): string {
+  return typeof value === 'string' && value.trim()
+    ? value.trim()
+    : fallback
+}
+
+function getNumber(value: unknown, fallback = 1): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? value
+    : fallback
+}
+
+function getDate(value: unknown): Date | null {
+  if (!value) return null
+
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'toDate' in value &&
+    typeof value.toDate === 'function'
+  ) {
+    return value.toDate()
+  }
+
+  if (value instanceof Date) return value
+
+  if (typeof value === 'string' || typeof value === 'number') {
+    const date = new Date(value)
+    return Number.isNaN(date.getTime()) ? null : date
+  }
+
+  return null
+}
+
+function formatDate(value: unknown): string {
+  const date = getDate(value)
+
+  if (!date) return 'Not provided'
+
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: '2-digit',
+    year: 'numeric',
+  })
+}
+
+function formatTime(value: unknown): string {
+  const date = getDate(value)
+
+  if (!date) return 'Not scheduled'
+
+  return date.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
 
 function formatCurrency(amount: number) {
   return `ETB ${amount.toLocaleString('en-US')}`
@@ -242,7 +173,7 @@ function exportHistoryToCSV(records: DeliveryHistoryRecord[]) {
     record.destination,
     record.deliveryDate,
     record.deliveryTime,
-    record.deliveryFee,
+    record.deliveryFee ?? 'Not recorded',
     record.status,
     record.failureReason || '',
     record.deliveryNote || '',
@@ -272,14 +203,153 @@ function exportHistoryToCSV(records: DeliveryHistoryRecord[]) {
   URL.revokeObjectURL(url)
 }
 
+function mapHistoryRecord(
+  id: string,
+  data: Record<string, unknown>,
+): DeliveryHistoryRecord | null {
+  const status = data.status
+
+  // Only completed, failed, and cancelled assignments
+  // belong in Delivery History.
+  if (
+    status !== 'Delivered' &&
+    status !== 'Failed' &&
+    status !== 'Cancelled'
+  ) {
+    return null
+  }
+
+  const assignedAt = data.assignedAt ?? data.date
+  const completedAt = data.updatedAt
+
+  const customer = data.customer
+
+  const customerName =
+    typeof data.customerName === 'string'
+      ? data.customerName
+      : typeof customer === 'string'
+        ? customer
+        : 'Not provided'
+
+  const deliveryFee =
+    typeof data.deliveryFee === 'number' &&
+    Number.isFinite(data.deliveryFee)
+      ? data.deliveryFee
+      : undefined
+
+  const sellerType: SellerType =
+    data.sellerType === 'External Seller'
+      ? 'External Seller'
+      : 'Furniture Studio'
+
+  const deliveryDateSource =
+    status === 'Delivered' || status === 'Failed'
+      ? completedAt ?? assignedAt
+      : assignedAt
+
+  return {
+    id,
+    orderId: getString(data.orderId, id),
+    customerName,
+    customerPhone: getString(data.customerPhone),
+    sellerName: getString(data.sellerName),
+    sellerType,
+    productName: getString(data.productName ?? data.itemSummary),
+    quantity: getNumber(data.quantity),
+    pickupLocation: getString(data.pickupLocation),
+    destination: getString(data.destination),
+    deliveryDate: formatDate(deliveryDateSource),
+    deliveryTime: formatTime(completedAt),
+    deliveryFee,
+    status,
+    failureReason: getString(data.failureReason, ''),
+    deliveryNote: getString(data.deliveryNote, ''),
+    assignedDate: formatDate(assignedAt),
+    completedDate:
+      status === 'Delivered' ? formatDate(completedAt) : undefined,
+  }
+}
+
 function DeliveryHistory() {
-  const [history] = useState<DeliveryHistoryRecord[]>(initialHistory)
+  const { firebaseUser } = useAuth()
+
+  const [history, setHistory] = useState<DeliveryHistoryRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedStatus, setSelectedStatus] = useState('All')
   const [selectedSellerType, setSelectedSellerType] = useState('All')
   const [selectedDate, setSelectedDate] = useState('All')
+
   const [selectedRecord, setSelectedRecord] =
     useState<DeliveryHistoryRecord | null>(null)
+
+  // =====================================
+  // FIRESTORE DELIVERY HISTORY
+  // =====================================
+
+  useEffect(() => {
+    if (!firebaseUser?.uid) {
+      setHistory([])
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
+    setError('')
+
+    const assignmentsQuery = query(
+      collection(db, 'deliveryAssignments'),
+      where('deliveryAgentId', '==', firebaseUser.uid),
+    )
+
+    const unsubscribe = onSnapshot(
+      assignmentsQuery,
+      (snapshot) => {
+        const records = snapshot.docs
+          .map((document) =>
+            mapHistoryRecord(
+              document.id,
+              document.data() as Record<string, unknown>,
+            ),
+          )
+          .filter(
+            (record): record is DeliveryHistoryRecord =>
+              record !== null,
+          )
+
+        // Newest assignment activity first.
+        records.sort((a, b) => {
+          const dateA = getDate(a.completedDate)?.getTime() ?? 0
+          const dateB = getDate(b.completedDate)?.getTime() ?? 0
+          return dateB - dateA
+        })
+
+        setHistory(records)
+        setLoading(false)
+      },
+      (firebaseError) => {
+        console.error(
+          'Delivery history Firestore error:',
+          firebaseError,
+        )
+
+        setError(
+          'Unable to load delivery history. Please check your connection and Firestore permissions.',
+        )
+
+        setHistory([])
+        setLoading(false)
+      },
+    )
+
+    return () => unsubscribe()
+  }, [firebaseUser?.uid])
+
+  // =====================================
+  // SEARCH AND FILTER
+  // =====================================
 
   const filteredHistory = useMemo(() => {
     const search = searchTerm.toLowerCase().trim()
@@ -294,16 +364,22 @@ function DeliveryHistory() {
         record.destination.toLowerCase().includes(search)
 
       const matchesStatus =
-        selectedStatus === 'All' || record.status === selectedStatus
+        selectedStatus === 'All' ||
+        record.status === selectedStatus
 
       const matchesSeller =
         selectedSellerType === 'All' ||
         record.sellerType === selectedSellerType
 
+      const recordDate = getDate(record.completedDate ?? record.assignedDate)
+      const now = new Date()
+
       const matchesDate =
         selectedDate === 'All' ||
         (selectedDate === 'This Month' &&
-          record.deliveryDate.includes('Nov')) ||
+          recordDate !== null &&
+          recordDate.getMonth() === now.getMonth() &&
+          recordDate.getFullYear() === now.getFullYear()) ||
         (selectedDate === 'Completed Only' &&
           record.status === 'Delivered')
 
@@ -322,6 +398,10 @@ function DeliveryHistory() {
     selectedDate,
   ])
 
+  // =====================================
+  // STATISTICS
+  // =====================================
+
   const deliveredCount = history.filter(
     (record) => record.status === 'Delivered',
   ).length
@@ -334,9 +414,18 @@ function DeliveryHistory() {
     (record) => record.status === 'Cancelled',
   ).length
 
-  const totalEarnings = history
-    .filter((record) => record.status === 'Delivered')
-    .reduce((total, record) => total + record.deliveryFee, 0)
+  const deliveredRecords = history.filter(
+    (record) => record.status === 'Delivered',
+  )
+
+  const recordedFeeRecords = deliveredRecords.filter(
+    (record) => typeof record.deliveryFee === 'number',
+  )
+
+  const totalEarnings = recordedFeeRecords.reduce(
+    (total, record) => total + (record.deliveryFee ?? 0),
+    0,
+  )
 
   return (
     <section className="delivery-history-section">
@@ -431,9 +520,13 @@ function DeliveryHistory() {
 
         <div>
           <span>Total Delivery Fees</span>
-          <h3>{formatCurrency(totalEarnings)}</h3>
+          <h3>
+            {recordedFeeRecords.length > 0
+              ? formatCurrency(totalEarnings)
+              : 'Not recorded'}
+          </h3>
           <small>
-            Fees from successfully delivered sample assignments
+            Fees from delivered records with a recorded delivery fee
           </small>
         </div>
 
@@ -497,7 +590,11 @@ function DeliveryHistory() {
             <option value="This Month">This Month</option>
             <option value="Completed Only">Completed Only</option>
           </select>
-          <ChevronDown size={13} className="delivery-history-filter-chevron" />
+
+          <ChevronDown
+            size={13}
+            className="delivery-history-filter-chevron"
+          />
         </div>
 
       </div>
@@ -532,7 +629,27 @@ function DeliveryHistory() {
 
           <tbody>
 
-            {filteredHistory.length > 0 ? (
+            {loading ? (
+              <tr>
+                <td colSpan={8}>
+                  <div className="delivery-history-empty">
+                    <History size={30} />
+                    <strong>Loading Delivery History...</strong>
+                    <span>Please wait while your records load.</span>
+                  </div>
+                </td>
+              </tr>
+            ) : error ? (
+              <tr>
+                <td colSpan={8}>
+                  <div className="delivery-history-empty">
+                    <AlertCircle size={30} />
+                    <strong>Unable to Load History</strong>
+                    <span>{error}</span>
+                  </div>
+                </td>
+              </tr>
+            ) : filteredHistory.length > 0 ? (
               filteredHistory.map((record) => (
                 <tr key={record.id}>
 
@@ -591,7 +708,9 @@ function DeliveryHistory() {
 
                   <td>
                     <strong className="delivery-history-fee">
-                      {formatCurrency(record.deliveryFee)}
+                      {typeof record.deliveryFee === 'number'
+                        ? formatCurrency(record.deliveryFee)
+                        : 'Not recorded'}
                     </strong>
                   </td>
 
@@ -794,7 +913,9 @@ function DeliveryHistory() {
                 <div>
                   <span>Delivery Fee</span>
                   <strong>
-                    {formatCurrency(selectedRecord.deliveryFee)}
+                    {typeof selectedRecord.deliveryFee === 'number'
+                      ? formatCurrency(selectedRecord.deliveryFee)
+                      : 'Not recorded'}
                   </strong>
                 </div>
 

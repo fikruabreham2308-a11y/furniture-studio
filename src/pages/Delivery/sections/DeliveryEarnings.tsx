@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Wallet,
   TrendingUp,
@@ -18,6 +18,16 @@ import {
   Banknote,
   ChevronDown,
 } from 'lucide-react'
+
+import {
+  collection,
+  onSnapshot,
+  query,
+  where,
+} from 'firebase/firestore'
+
+import { db } from '../../../config/firebase'
+import { useAuth } from '../../../context/AuthContext'
 
 import './DeliveryEarnings.css'
 
@@ -38,130 +48,6 @@ interface EarningTransaction {
   reference: string
 }
 
-const initialTransactions: EarningTransaction[] = [
-  {
-    id: 'TRX-1001',
-    orderId: '#FS-2044',
-    customerName: 'Dawit Alemu',
-    sellerName: 'Furniture Studio',
-    sellerType: 'Furniture Studio',
-    deliveryDate: 'Nov 27, 2026',
-    deliveryFee: 450,
-    bonus: 50,
-    total: 500,
-    status: 'Paid',
-    paymentMethod: 'Bank Transfer',
-    reference: 'PAY-88401',
-  },
-  {
-    id: 'TRX-1002',
-    orderId: '#FS-2043',
-    customerName: 'Hana Girma',
-    sellerName: 'Royal Home Decor',
-    sellerType: 'External Seller',
-    deliveryDate: 'Nov 25, 2026',
-    deliveryFee: 500,
-    bonus: 0,
-    total: 500,
-    status: 'Pending',
-    paymentMethod: 'Bank Transfer',
-    reference: 'PAY-88402',
-  },
-  {
-    id: 'TRX-1003',
-    orderId: '#FS-2041',
-    customerName: 'Abebe Kebede',
-    sellerName: 'Modern Living Furniture',
-    sellerType: 'External Seller',
-    deliveryDate: 'Nov 24, 2026',
-    deliveryFee: 550,
-    bonus: 75,
-    total: 625,
-    status: 'Paid',
-    paymentMethod: 'Mobile Banking',
-    reference: 'PAY-88403',
-  },
-  {
-    id: 'TRX-1004',
-    orderId: '#FS-2038',
-    customerName: 'Mekdes Tadesse',
-    sellerName: 'Furniture Studio',
-    sellerType: 'Furniture Studio',
-    deliveryDate: 'Nov 23, 2026',
-    deliveryFee: 900,
-    bonus: 0,
-    total: 900,
-    status: 'Processing',
-    paymentMethod: 'Bank Transfer',
-    reference: 'PAY-88404',
-  },
-  {
-    id: 'TRX-1005',
-    orderId: '#FS-2035',
-    customerName: 'Samuel Bekele',
-    sellerName: 'Classic Furniture House',
-    sellerType: 'External Seller',
-    deliveryDate: 'Nov 22, 2026',
-    deliveryFee: 350,
-    bonus: 25,
-    total: 375,
-    status: 'Paid',
-    paymentMethod: 'Mobile Banking',
-    reference: 'PAY-88405',
-  },
-  {
-    id: 'TRX-1006',
-    orderId: '#FS-2032',
-    customerName: 'Tigist Worku',
-    sellerName: 'Furniture Studio',
-    sellerType: 'Furniture Studio',
-    deliveryDate: 'Nov 20, 2026',
-    deliveryFee: 400,
-    bonus: 0,
-    total: 400,
-    status: 'Pending',
-    paymentMethod: 'Bank Transfer',
-    reference: 'PAY-88406',
-  },
-  {
-    id: 'TRX-1007',
-    orderId: '#FS-2029',
-    customerName: 'Yonas Tesfaye',
-    sellerName: 'Urban Furniture Store',
-    sellerType: 'External Seller',
-    deliveryDate: 'Nov 18, 2026',
-    deliveryFee: 350,
-    bonus: 0,
-    total: 350,
-    status: 'Paid',
-    paymentMethod: 'Mobile Banking',
-    reference: 'PAY-88407',
-  },
-  {
-    id: 'TRX-1008',
-    orderId: '#FS-2026',
-    customerName: 'Mimi Getachew',
-    sellerName: 'Furniture Studio',
-    sellerType: 'Furniture Studio',
-    deliveryDate: 'Nov 15, 2026',
-    deliveryFee: 600,
-    bonus: 50,
-    total: 650,
-    status: 'Processing',
-    paymentMethod: 'Bank Transfer',
-    reference: 'PAY-88408',
-  },
-]
-
-const monthlyEarnings = [
-  { month: 'Jun', amount: 3200 },
-  { month: 'Jul', amount: 4100 },
-  { month: 'Aug', amount: 3650 },
-  { month: 'Sep', amount: 5200 },
-  { month: 'Oct', amount: 4800 },
-  { month: 'Nov', amount: 5750 },
-]
-
 const statusOptions = ['All', 'Paid', 'Pending', 'Processing']
 
 function formatCurrency(amount: number) {
@@ -179,6 +65,29 @@ function getPaymentStatusClass(status: PaymentStatus) {
     default:
       return ''
   }
+}
+
+function getEarningDate(value: unknown): Date | null {
+  if (!value) return null
+
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'toDate' in value &&
+    typeof value.toDate === 'function'
+  ) {
+    return value.toDate()
+  }
+
+  if (value instanceof Date) return value
+
+  if (typeof value === 'string' || typeof value === 'number') {
+    const date = new Date(value)
+
+    return Number.isNaN(date.getTime()) ? null : date
+  }
+
+  return null
 }
 
 function exportEarningsCSV(records: EarningTransaction[]) {
@@ -228,7 +137,9 @@ function exportEarningsCSV(records: EarningTransaction[]) {
   const link = document.createElement('a')
 
   link.href = url
-  link.download = `delivery-earnings-${new Date().toISOString().slice(0, 10)}.csv`
+  link.download = `delivery-earnings-${new Date()
+    .toISOString()
+    .slice(0, 10)}.csv`
 
   document.body.appendChild(link)
   link.click()
@@ -237,15 +148,119 @@ function exportEarningsCSV(records: EarningTransaction[]) {
 }
 
 function DeliveryEarnings() {
-  const [transactions] = useState<EarningTransaction[]>(initialTransactions)
+  const { firebaseUser } = useAuth()
+
+  const [transactions, setTransactions] = useState<EarningTransaction[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedStatus, setSelectedStatus] = useState('All')
   const [selectedPeriod, setSelectedPeriod] = useState('All')
+
   const [selectedTransaction, setSelectedTransaction] =
     useState<EarningTransaction | null>(null)
 
+  // =====================================
+  // FIREBASE EARNINGS LISTENER
+  // =====================================
+
+  useEffect(() => {
+    if (!firebaseUser?.uid) {
+      setTransactions([])
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
+    setError('')
+
+    const earningsQuery = query(
+      collection(db, 'deliveryEarnings'),
+      where('deliveryAgentId', '==', firebaseUser.uid),
+    )
+
+    const unsubscribe = onSnapshot(
+      earningsQuery,
+      (snapshot) => {
+        const records: EarningTransaction[] = snapshot.docs.map((document) => {
+          const data = document.data()
+
+          const deliveryFee = Number(data.deliveryFee) || 0
+          const bonus = Number(data.bonus) || 0
+
+          const paymentStatus: PaymentStatus =
+            data.paymentStatus === 'Paid' ||
+            data.paymentStatus === 'Processing'
+              ? data.paymentStatus
+              : 'Pending'
+
+          const earningDate =
+            getEarningDate(data.deliveredAt) ||
+            getEarningDate(data.createdAt) ||
+            getEarningDate(data.updatedAt)
+
+          return {
+            id: document.id,
+
+            orderId: data.orderId
+              ? `#${String(data.orderId).replace(/^#/, '')}`
+              : 'Not provided',
+
+            customerName: data.customerName || 'Not provided',
+
+            sellerName: data.sellerName || 'Not provided',
+
+            sellerType:
+              data.sellerType === 'External Seller'
+                ? 'External Seller'
+                : 'Furniture Studio',
+
+            deliveryDate: earningDate
+              ? earningDate.toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: '2-digit',
+                  year: 'numeric',
+                })
+              : 'Not recorded',
+
+            deliveryFee,
+            bonus,
+            total: deliveryFee + bonus,
+
+            status: paymentStatus,
+
+            paymentMethod: data.paymentMethod || 'Not provided',
+
+            reference: data.paymentReference || 'Not provided',
+          }
+        })
+
+        setTransactions(records)
+        setLoading(false)
+        setError('')
+      },
+      (firestoreError) => {
+        console.error(
+          'Error loading delivery earnings:',
+          firestoreError,
+        )
+
+        setError('Unable to load your earnings. Please try again.')
+        setLoading(false)
+      },
+    )
+
+    return () => unsubscribe()
+  }, [firebaseUser?.uid])
+
+  // =====================================
+  // SEARCH AND FILTER
+  // =====================================
+
   const filteredTransactions = useMemo(() => {
     const search = searchTerm.toLowerCase().trim()
+    const now = new Date()
 
     return transactions.filter((transaction) => {
       const matchesSearch =
@@ -256,12 +271,17 @@ function DeliveryEarnings() {
         transaction.reference.toLowerCase().includes(search)
 
       const matchesStatus =
-        selectedStatus === 'All' || transaction.status === selectedStatus
+        selectedStatus === 'All' ||
+        transaction.status === selectedStatus
+
+      const earningDate = getEarningDate(transaction.deliveryDate)
 
       const matchesPeriod =
         selectedPeriod === 'All' ||
         (selectedPeriod === 'This Month' &&
-          transaction.deliveryDate.includes('Nov')) ||
+          earningDate !== null &&
+          earningDate.getMonth() === now.getMonth() &&
+          earningDate.getFullYear() === now.getFullYear()) ||
         (selectedPeriod === 'Paid Only' &&
           transaction.status === 'Paid')
 
@@ -273,6 +293,10 @@ function DeliveryEarnings() {
     selectedStatus,
     selectedPeriod,
   ])
+
+  // =====================================
+  // EARNINGS STATISTICS
+  // =====================================
 
   const totalEarnings = transactions.reduce(
     (total, transaction) => total + transaction.total,
@@ -303,6 +327,52 @@ function DeliveryEarnings() {
   const processingCount = transactions.filter(
     (transaction) => transaction.status === 'Processing',
   ).length
+
+  // =====================================
+  // REAL MONTHLY EARNINGS
+  // =====================================
+
+  const monthlyEarnings = useMemo(() => {
+    const now = new Date()
+
+    return Array.from({ length: 6 }, (_, index) => {
+      const date = new Date(
+        now.getFullYear(),
+        now.getMonth() - 5 + index,
+        1,
+      )
+
+      const amount = transactions.reduce((total, transaction) => {
+        const earningDate = getEarningDate(transaction.deliveryDate)
+
+        if (
+          earningDate &&
+          earningDate.getMonth() === date.getMonth() &&
+          earningDate.getFullYear() === date.getFullYear()
+        ) {
+          return total + transaction.total
+        }
+
+        return total
+      }, 0)
+
+      return {
+        month: date.toLocaleDateString('en-US', {
+          month: 'short',
+        }),
+        amount,
+      }
+    })
+  }, [transactions])
+
+  const maximumMonthlyEarning = Math.max(
+    ...monthlyEarnings.map((month) => month.amount),
+    1,
+  )
+
+  // =====================================
+  // USER INTERFACE
+  // =====================================
 
   return (
     <section className="delivery-earnings-section">
@@ -349,11 +419,11 @@ function DeliveryEarnings() {
 
           <div className="delivery-earnings-growth">
             <TrendingUp size={15} />
-            <span>Sample earnings overview</span>
+            <span>Live earnings overview</span>
           </div>
 
           <p>
-            Your total recorded delivery fees and bonuses in this demo.
+            Your recorded delivery fees and bonuses from Firebase.
           </p>
 
         </div>
@@ -374,6 +444,7 @@ function DeliveryEarnings() {
             <div className="delivery-earnings-stat-icon green">
               <CheckCircle2 size={20} />
             </div>
+
             <span className="delivery-earnings-stat-label">PAID</span>
           </div>
 
@@ -386,10 +457,12 @@ function DeliveryEarnings() {
             <div className="delivery-earnings-stat-icon orange">
               <Clock size={20} />
             </div>
+
             <span className="delivery-earnings-stat-label">PENDING</span>
           </div>
 
           <h3>{formatCurrency(pendingEarnings)}</h3>
+
           <p>
             {pendingCount + processingCount} awaiting payment completion
           </p>
@@ -400,6 +473,7 @@ function DeliveryEarnings() {
             <div className="delivery-earnings-stat-icon blue">
               <Truck size={20} />
             </div>
+
             <span className="delivery-earnings-stat-label">DELIVERIES</span>
           </div>
 
@@ -412,6 +486,7 @@ function DeliveryEarnings() {
             <div className="delivery-earnings-stat-icon gold">
               <TrendingUp size={20} />
             </div>
+
             <span className="delivery-earnings-stat-label">BONUSES</span>
           </div>
 
@@ -430,7 +505,7 @@ function DeliveryEarnings() {
           <div className="delivery-earnings-panel-header">
             <div>
               <h3>Monthly Earnings</h3>
-              <p>Sample earnings performance over six months</p>
+              <p>Your recorded earnings over the last six months</p>
             </div>
 
             <span className="delivery-earnings-period">
@@ -442,14 +517,14 @@ function DeliveryEarnings() {
           <div className="delivery-earnings-chart">
 
             {monthlyEarnings.map((item) => {
-              const maximum = Math.max(
-                ...monthlyEarnings.map((month) => month.amount),
-              )
-
-              const height = (item.amount / maximum) * 100
+              const height =
+                (item.amount / maximumMonthlyEarning) * 100
 
               return (
-                <div className="delivery-earnings-chart-column" key={item.month}>
+                <div
+                  className="delivery-earnings-chart-column"
+                  key={item.month}
+                >
 
                   <div className="delivery-earnings-chart-value">
                     {item.amount.toLocaleString('en-US')}
@@ -458,7 +533,9 @@ function DeliveryEarnings() {
                   <div className="delivery-earnings-chart-bar-area">
                     <div
                       className={`delivery-earnings-chart-bar ${
-                        item.month === 'Nov' ? 'highlight' : ''
+                        item.month === monthlyEarnings[5]?.month
+                          ? 'highlight'
+                          : ''
                       }`}
                       style={{ height: `${height}%` }}
                       title={formatCurrency(item.amount)}
@@ -474,7 +551,9 @@ function DeliveryEarnings() {
           </div>
 
           <div className="delivery-earnings-chart-footer">
-            <span>Monthly totals are illustrative sample data.</span>
+            <span>
+              Monthly totals are calculated from your Firebase records.
+            </span>
           </div>
 
         </div>
@@ -597,7 +676,10 @@ function DeliveryEarnings() {
               <option value="Paid Only">Paid Only</option>
             </select>
 
-            <ChevronDown size={13} className="delivery-earnings-filter-chevron" />
+            <ChevronDown
+              size={13}
+              className="delivery-earnings-filter-chevron"
+            />
           </div>
 
         </div>
@@ -623,7 +705,25 @@ function DeliveryEarnings() {
 
             <tbody>
 
-              {filteredTransactions.length > 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={9}>
+                    <div className="delivery-earnings-empty">
+                      <Wallet size={30} />
+                      <strong>Loading Earnings...</strong>
+                      <span>Please wait while your records load.</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan={9}>
+                    <div className="delivery-earnings-empty">
+                      <strong>{error}</strong>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredTransactions.length > 0 ? (
                 filteredTransactions.map((transaction) => (
                   <tr key={transaction.id}>
 
@@ -644,6 +744,7 @@ function DeliveryEarnings() {
                     <td>
                       <div className="delivery-earnings-seller-info">
                         <strong>{transaction.sellerName}</strong>
+
                         <span
                           className={
                             transaction.sellerType === 'External Seller'
@@ -714,7 +815,7 @@ function DeliveryEarnings() {
                       <Wallet size={30} />
                       <strong>No Transactions Found</strong>
                       <span>
-                        Try changing your search or filter options.
+                        No earnings records have been created for your account yet.
                       </span>
                     </div>
                   </td>

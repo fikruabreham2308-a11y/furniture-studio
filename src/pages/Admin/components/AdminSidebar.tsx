@@ -15,6 +15,7 @@ import {
   Armchair,
   Home,
   Truck,
+  BadgeDollarSign,
 } from 'lucide-react'
 
 import { useNavigate } from 'react-router-dom'
@@ -39,12 +40,19 @@ const navigation: {
   { label: 'Customer Management', icon: Users },
   { label: 'Order Management', icon: ShoppingCart },
   { label: 'Delivery Task Assignment', icon: Truck },
+
+  // New separate delivery earnings management page.
+  { label: 'Delivery Earnings Management', icon: BadgeDollarSign },
+
+  // Existing payment management page.
   { label: 'Payments & Earnings', icon: Wallet },
+
   { label: 'Analytics & Reports', icon: ChartNoAxesCombined },
   { label: 'User Management', icon: UserCog },
   { label: 'Super Admin', icon: ShieldCheck },
   { label: 'Admin Settings', icon: Settings },
 ]
+
 export default function AdminSidebar({
   activeSection,
   onNavigate,

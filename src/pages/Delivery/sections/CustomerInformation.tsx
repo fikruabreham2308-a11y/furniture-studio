@@ -1,5 +1,4 @@
-
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Search,
   Users,
@@ -21,6 +20,16 @@ import {
   AlertCircle,
 } from 'lucide-react'
 
+import {
+  collection,
+  onSnapshot,
+  query,
+  where,
+} from 'firebase/firestore'
+
+import { db } from '../../../config/firebase'
+import { useAuth } from '../../../context/AuthContext'
+
 import './CustomerInformation.css'
 
 type CustomerDeliveryStatus =
@@ -31,6 +40,19 @@ type CustomerDeliveryStatus =
   | 'Arrived'
   | 'Delivered'
   | 'Failed'
+  | 'Cancelled'
+
+const statusOptions = [
+  'All',
+  'Assigned',
+  'Accepted',
+  'Picked Up',
+  'In Transit',
+  'Arrived',
+  'Delivered',
+  'Failed',
+  'Cancelled',
+] as const
 
 interface CustomerDelivery {
   id: string
@@ -52,154 +74,8 @@ interface CustomerDelivery {
   deliveryDate: string
   deliveryTime: string
   status: CustomerDeliveryStatus
-  deliveryFee: number
+  deliveryFee: number | null
 }
-
-const initialCustomers: CustomerDelivery[] = [
-  {
-    id: 'CUS-001',
-    orderId: '#FS-2041',
-    customerName: 'Abebe Kebede',
-    phone: '+251 911 234 567',
-    email: 'abebe.kebede@example.com',
-    region: 'Addis Ababa',
-    city: 'Addis Ababa',
-    subCity: 'Bole',
-    street: 'Africa Avenue',
-    landmark: 'Near Bole Medhanialem Church',
-    fullAddress: 'Bole, Africa Avenue, Addis Ababa',
-    deliveryInstructions: 'Please call before arriving. The building has a blue entrance.',
-    sellerName: 'Modern Living Furniture',
-    sellerType: 'External Seller',
-    productName: 'Modern Luxury Sofa',
-    quantity: 1,
-    deliveryDate: 'Nov 28, 2026',
-    deliveryTime: '10:30 AM',
-    status: 'In Transit',
-    deliveryFee: 350,
-  },
-  {
-    id: 'CUS-002',
-    orderId: '#FS-2042',
-    customerName: 'Mekdes Tadesse',
-    phone: '+251 922 345 678',
-    email: 'mekdes.tadesse@example.com',
-    region: 'Oromia',
-    city: 'Adama',
-    subCity: 'Bole Area',
-    street: 'Main Road',
-    landmark: 'Near Adama University',
-    fullAddress: 'Bole Area, Adama, Oromia',
-    deliveryInstructions: 'Deliver during daytime. Contact me when you reach the main road.',
-    sellerName: 'Furniture Studio',
-    sellerType: 'Furniture Studio',
-    productName: 'Wooden Dining Table',
-    quantity: 1,
-    deliveryDate: 'Nov 28, 2026',
-    deliveryTime: '12:00 PM',
-    status: 'Picked Up',
-    deliveryFee: 500,
-  },
-  {
-    id: 'CUS-003',
-    orderId: '#FS-2043',
-    customerName: 'Hana Girma',
-    phone: '+251 933 456 789',
-    email: 'hana.girma@example.com',
-    region: 'Addis Ababa',
-    city: 'Addis Ababa',
-    subCity: 'Arada',
-    street: 'Piassa Road',
-    landmark: 'Near St. George Cathedral',
-    fullAddress: 'Piassa, Arada, Addis Ababa',
-    deliveryInstructions: 'Please ask for the reception desk when you arrive.',
-    sellerName: 'Royal Home Decor',
-    sellerType: 'External Seller',
-    productName: 'Luxury Bedroom Set',
-    quantity: 1,
-    deliveryDate: 'Nov 28, 2026',
-    deliveryTime: '1:30 PM',
-    status: 'Arrived',
-    deliveryFee: 300,
-  },
-  {
-    id: 'CUS-004',
-    orderId: '#FS-2044',
-    customerName: 'Dawit Alemu',
-    phone: '+251 944 567 890',
-    email: 'dawit.alemu@example.com',
-    region: 'Addis Ababa',
-    city: 'Addis Ababa',
-    subCity: 'Yeka',
-    street: 'CMC Road',
-    landmark: 'Near CMC Michael Church',
-    fullAddress: 'CMC, Yeka, Addis Ababa',
-    deliveryInstructions: 'Call my phone when you reach the gate.',
-    sellerName: 'Furniture Studio',
-    sellerType: 'Furniture Studio',
-    productName: 'Executive Office Chair',
-    quantity: 2,
-    deliveryDate: 'Nov 27, 2026',
-    deliveryTime: '3:00 PM',
-    status: 'Delivered',
-    deliveryFee: 250,
-  },
-  {
-    id: 'CUS-005',
-    orderId: '#FS-2045',
-    customerName: 'Samuel Bekele',
-    phone: '+251 955 678 901',
-    email: 'samuel.bekele@example.com',
-    region: 'Amhara',
-    city: 'Bahir Dar',
-    subCity: 'Central Area',
-    street: 'Lake Tana Road',
-    landmark: 'Near Bahir Dar Stadium',
-    fullAddress: 'Central Area, Bahir Dar, Amhara',
-    deliveryInstructions: 'Customer requested delivery after 2:00 PM.',
-    sellerName: 'Classic Furniture House',
-    sellerType: 'External Seller',
-    productName: 'Classic Wooden Wardrobe',
-    quantity: 1,
-    deliveryDate: 'Nov 28, 2026',
-    deliveryTime: '2:30 PM',
-    status: 'Assigned',
-    deliveryFee: 450,
-  },
-  {
-    id: 'CUS-006',
-    orderId: '#FS-2046',
-    customerName: 'Meron Tesfaye',
-    phone: '+251 966 789 012',
-    email: 'meron.tesfaye@example.com',
-    region: 'Addis Ababa',
-    city: 'Addis Ababa',
-    subCity: 'Kirkos',
-    street: 'Kazanchis Road',
-    landmark: 'Near UNECA',
-    fullAddress: 'Kazanchis, Kirkos, Addis Ababa',
-    deliveryInstructions: 'The customer was not available during the first attempt.',
-    sellerName: 'Furniture Studio',
-    sellerType: 'Furniture Studio',
-    productName: 'Modern Office Desk',
-    quantity: 1,
-    deliveryDate: 'Nov 27, 2026',
-    deliveryTime: '11:00 AM',
-    status: 'Failed',
-    deliveryFee: 300,
-  },
-]
-
-const statusOptions = [
-  'All',
-  'Assigned',
-  'Accepted',
-  'Picked Up',
-  'In Transit',
-  'Arrived',
-  'Delivered',
-  'Failed',
-]
 
 function getStatusClass(status: CustomerDeliveryStatus) {
   switch (status) {
@@ -217,17 +93,138 @@ function getStatusClass(status: CustomerDeliveryStatus) {
       return 'delivered'
     case 'Failed':
       return 'failed'
+    case 'Cancelled':
+      return 'cancelled'
     default:
       return 'assigned'
   }
 }
 
 function CustomerInformation() {
-  const [customers] = useState<CustomerDelivery[]>(initialCustomers)
+  const { firebaseUser } = useAuth()
+
+  const [customers, setCustomers] = useState<CustomerDelivery[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedStatus, setSelectedStatus] = useState('All')
   const [selectedCustomer, setSelectedCustomer] =
     useState<CustomerDelivery | null>(null)
+
+  useEffect(() => {
+    if (!firebaseUser?.uid) {
+      setCustomers([])
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
+    setError('')
+
+    const assignmentsQuery = query(
+      collection(db, 'deliveryAssignments'),
+      where('deliveryAgentId', '==', firebaseUser.uid),
+    )
+
+    const unsubscribe = onSnapshot(
+      assignmentsQuery,
+      (snapshot) => {
+        const realCustomers: CustomerDelivery[] =
+          snapshot.docs.map((document) => {
+            const data = document.data()
+
+            return {
+              id: document.id,
+              orderId: data.orderId || 'Not provided',
+
+              customerName:
+                data.customerName ||
+                data.customer ||
+                'Not provided',
+
+              phone: data.customerPhone || 'Not provided',
+
+              email: data.customerEmail || 'Not provided',
+
+              region: data.region || 'Not provided',
+              city: data.city || 'Not provided',
+              subCity: data.subCity || 'Not provided',
+              street: data.street || 'Not provided',
+              landmark: data.landmark || 'Not provided',
+
+              fullAddress:
+                data.destination ||
+                data.address ||
+                'Not provided',
+
+              deliveryInstructions:
+                data.deliveryInstructions ||
+                data.packageNote ||
+                'No special instructions',
+
+              sellerName: data.sellerName || 'Not provided',
+
+              sellerType:
+                data.sellerType === 'Furniture Studio'
+                  ? 'Furniture Studio'
+                  : 'External Seller',
+
+              productName:
+                data.productName ||
+                data.itemSummary ||
+                'Not provided',
+
+              quantity:
+                typeof data.quantity === 'number'
+                  ? data.quantity
+                  : 0,
+
+              deliveryDate:
+                data.date || data.deliveryDate || 'Not provided',
+
+              deliveryTime:
+                data.deliveryTime ||
+                data.estimatedTime ||
+                'Not scheduled',
+
+              status: (
+                [
+                  'Assigned',
+                  'Accepted',
+                  'Picked Up',
+                  'In Transit',
+                  'Arrived',
+                  'Delivered',
+                  'Failed',
+                  'Cancelled',
+                ].includes(data.status)
+                  ? data.status
+                  : 'Assigned'
+              ) as CustomerDeliveryStatus,
+
+              deliveryFee:
+                typeof data.deliveryFee === 'number'
+                  ? data.deliveryFee
+                  : null,
+            }
+          })
+
+        setCustomers(realCustomers)
+        setLoading(false)
+      },
+      (firebaseError) => {
+        console.error(
+          'Customer information error:',
+          firebaseError,
+        )
+
+        setError(firebaseError.message)
+        setLoading(false)
+      },
+    )
+
+    return () => unsubscribe()
+  }, [firebaseUser?.uid])
 
   const filteredCustomers = useMemo(() => {
     const search = searchTerm.toLowerCase().trim()
@@ -251,7 +248,7 @@ function CustomerInformation() {
 
   const activeCustomers = customers.filter(
     (customer) =>
-      !['Delivered', 'Failed'].includes(customer.status),
+      !['Delivered', 'Failed', 'Cancelled'].includes(customer.status),
   ).length
 
   const deliveredCustomers = customers.filter(
@@ -263,10 +260,12 @@ function CustomerInformation() {
   ).length
 
   const handleCall = (phone: string) => {
+    if (!phone || phone === 'Not provided') return
     window.location.href = `tel:${phone.replace(/\s/g, '')}`
   }
 
   const handleEmail = (email: string) => {
+    if (!email || email === 'Not provided') return
     window.location.href = `mailto:${email}`
   }
 
@@ -412,7 +411,17 @@ function CustomerInformation() {
       {/* CUSTOMER CARDS */}
       <div className="customer-information-grid">
 
-        {filteredCustomers.length > 0 ? (
+        {loading ? (
+          <div className="customer-information-empty">
+            <h3>Loading Customer Information...</h3>
+            <p>Please wait while we retrieve your assigned customers.</p>
+          </div>
+        ) : error ? (
+          <div className="customer-information-empty">
+            <h3>Unable to Load Customers</h3>
+            <p>{error}</p>
+          </div>
+        ) : filteredCustomers.length > 0 ? (
           filteredCustomers.map((customer) => (
             <article
               className="customer-information-card"
@@ -694,7 +703,9 @@ function CustomerInformation() {
                 <div>
                   <span>Delivery Fee</span>
                   <strong>
-                    ETB {selectedCustomer.deliveryFee.toLocaleString()}
+                    {selectedCustomer.deliveryFee !== null
+                      ? `ETB ${selectedCustomer.deliveryFee.toLocaleString()}`
+                      : 'Not provided'}
                   </strong>
                 </div>
 
