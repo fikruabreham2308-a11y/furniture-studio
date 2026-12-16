@@ -18,6 +18,7 @@ import UserManagement from './sections/UserManagement'
 import SuperAdmin from './sections/SuperAdmin'
 import AdminSettings from './sections/AdminSettings'
 import EarningsManagement from './sections/EarningsManagement'
+import EmployeeTaskAssignment from './sections/EmployeeTaskAssignment'
 
 import type { AdminSection } from './types/admin.types'
 
@@ -114,6 +115,8 @@ function AdminDashboard({ onLogout }: AdminDashboardProps) {
 
     'Admin Settings':
       'Manage your administrator profile, security and dashboard preferences.',
+    'Employee Task Assignment':
+       'Assign tasks to employees, set priorities and deadlines, and monitor task progress.',
   }
 
   const renderContent = () => {
@@ -157,6 +160,8 @@ function AdminDashboard({ onLogout }: AdminDashboardProps) {
        return <DeliveryTaskAssignment />
        case 'Delivery Earnings Management':
         return <EarningsManagement />
+        case 'Employee Task Assignment':
+        return <EmployeeTaskAssignment />
 
       default:
         return (

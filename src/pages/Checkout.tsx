@@ -38,6 +38,8 @@ interface CheckoutForm {
   instructions: string
 }
 
+const PLATFORM_SELLER_ID = 'FS-PLT-1797084965466'
+
 function Checkout() {
   const {
     cartItems,
@@ -67,15 +69,12 @@ function Checkout() {
   const [saveError, setSaveError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // DELIVERY FEE
   const deliveryFee = 500
   const total = subtotal + deliveryFee
 
-  // FORMAT PRICE
   const formatPrice = (price: number) =>
     `ETB ${price.toLocaleString('en-US')}`
 
-  // HANDLE INPUT CHANGES
   const handleChange = (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
@@ -87,7 +86,10 @@ function Checkout() {
     }))
   }
 
+  // =====================================
   // PLACE ORDER AND SAVE TO FIRESTORE
+  // =====================================
+
   const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>
   ) => {
@@ -112,14 +114,36 @@ function Checkout() {
       return
     }
 
+    // VERIFY CUSTOMER INFORMATION
+    if (
+      !form.fullName.trim() ||
+      !form.email.trim() ||
+      !form.phone.trim() ||
+      !form.region.trim() ||
+      !form.city.trim() ||
+      !form.subCity.trim() ||
+      !form.street.trim()
+    ) {
+      setSaveError(
+        'Please complete all required customer and delivery information.'
+      )
+      return
+    }
+
     setIsSubmitting(true)
 
     try {
-      // GENERATE ORDER REFERENCE
+      // =====================================
+      // 1. GENERATE ORDER REFERENCE
+      // =====================================
+
       const newOrderNumber =
         `FS-${Date.now().toString().slice(-8)}`
 
-      // COMPLETE DELIVERY ADDRESS
+      // =====================================
+      // 2. PREPARE DELIVERY ADDRESS
+      // =====================================
+
       const deliveryAddress = [
         form.region,
         form.city,
@@ -127,27 +151,129 @@ function Checkout() {
         form.street,
         form.landmark,
       ]
+        .map((value) => value.trim())
         .filter(Boolean)
         .join(', ')
 
-      // PREPARE ORDER ITEMS
+      // =====================================
+      // 3. PREPARE ALL ORDER ITEMS
+      // =====================================
+
       const orderItems = cartItems.map(
-        ({ product, quantity }) => ({
-          id: product.id,
-          name: product.name,
-          image: product.image,
-          category: product.category,
-          price: product.price,
-          quantity,
-          itemTotal: product.price * quantity,
-        })
+        ({ product, quantity }) => {
+          const sellerId =
+            typeof product.sellerId === 'string'
+              ? product.sellerId.trim()
+              : ''
+
+          const productId =
+            product.id !== undefined &&
+            product.id !== null
+              ? String(product.id)
+              : ''
+
+          const price = Number(product.price)
+          const itemQuantity = Number(quantity)
+
+          return {
+            id: productId,
+            name: product.name,
+            image: product.image || '',
+            category: product.category || '',
+            price,
+            quantity: itemQuantity,
+            itemTotal: price * itemQuantity,
+            sellerId,
+
+            // Track product ownership.
+            ownershipStatus: !sellerId
+              ? 'pending_review'
+              : sellerId === PLATFORM_SELLER_ID
+                ? 'platform'
+                : 'external_seller',
+          }
+        }
       )
 
-      // CREATE FIRESTORE BATCH
+      // =====================================
+      // 4. VALIDATE PURCHASE INFORMATION
+      // =====================================
+
+      const invalidItem = orderItems.some(
+        (item) =>
+          !item.id ||
+          !item.name ||
+          !Number.isFinite(item.price) ||
+          item.price <= 0 ||
+          !Number.isInteger(item.quantity) ||
+          item.quantity <= 0 ||
+          !Number.isFinite(item.itemTotal)
+      )
+
+      if (invalidItem) {
+        throw new Error(
+          'One or more cart products contain invalid purchase information. Please check your cart.'
+        )
+      }
+
+      // =====================================
+      // 5. SEPARATE PRODUCTS BY OWNERSHIP
+      // =====================================
+
+      // Furniture Studio products.
+      const internalItems = orderItems.filter(
+        (item) => item.sellerId === PLATFORM_SELLER_ID
+      )
+
+      // Products belonging to identified external sellers.
+      const sellerItems = orderItems.filter(
+        (item) =>
+          item.sellerId !== PLATFORM_SELLER_ID &&
+          item.sellerId !== ''
+      )
+
+      // Products with missing ownership information.
+      // These remain in the main customer order.
+      const ownershipReviewItems = orderItems.filter(
+        (item) => !item.sellerId
+      )
+
+      const internalSubtotal = internalItems.reduce(
+        (sum, item) => sum + item.itemTotal,
+        0
+      )
+
+      // =====================================
+      // 6. PREPARE PAYMENT INFORMATION
+      // =====================================
+
+      const payment =
+        paymentMethod === 'cash'
+          ? 'Cash on Delivery'
+          : 'Online Payment (not yet activated)'
+
+      const paymentStatus =
+        paymentMethod === 'cash'
+          ? 'Pending'
+          : 'Not Processed'
+
+      const orderDate = new Date().toLocaleDateString(
+        'en-US',
+        {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        }
+      )
+
+      // =====================================
+      // 7. CREATE FIRESTORE BATCH
+      // =====================================
+
       const batch = writeBatch(db)
 
       // =====================================
-      // 1. MAIN CUSTOMER ORDER
+      // 8. MAIN CUSTOMER ORDER
       // =====================================
 
       const orderRef = doc(
@@ -161,55 +287,79 @@ function Checkout() {
 
         customerId: firebaseUser.uid,
 
-        customerName: form.fullName,
-        customerEmail: form.email,
-        customerPhone: form.phone,
+        customerName: form.fullName.trim(),
+        customerEmail: form.email.trim(),
+        customerPhone: form.phone.trim(),
 
         address: deliveryAddress,
-        deliveryInstructions: form.instructions,
+        deliveryInstructions: form.instructions.trim(),
 
+        // ALL purchased products are saved here.
         items: orderItems,
 
         subtotal,
         deliveryFee,
         total,
 
-        payment:
-          paymentMethod === 'cash'
-            ? 'Cash on Delivery'
-            : 'Online Payment (not yet activated)',
-
-        paymentStatus:
-          paymentMethod === 'cash'
-            ? 'Pending'
-            : 'Not Processed',
+        payment,
+        paymentStatus,
 
         status: 'Processing',
 
-        date: new Date().toLocaleDateString('en-US', {
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-        }),
+        // Admin ownership review information.
+        ownershipReviewRequired:
+          ownershipReviewItems.length > 0,
 
+        ownershipReviewItems,
+
+        date: orderDate,
         createdAt: serverTimestamp(),
       })
 
       // =====================================
-      // 2. INDIVIDUAL SELLER ORDERS
+      // 9. INTERNAL FURNITURE STUDIO ORDER
       // =====================================
 
-      for (const item of cartItems) {
-        const { product, quantity } = item
+      if (internalItems.length > 0) {
+        const internalOrderRef = doc(
+          db,
+          'internalOrders',
+          newOrderNumber
+        )
 
-        // Skip products that do not belong to a seller.
-        if (
-          !product.sellerId ||
-          product.sellerId.trim() === ''
-        ) {
-          continue
-        }
+        batch.set(internalOrderRef, {
+          id: newOrderNumber,
 
+          customerId: firebaseUser.uid,
+
+          customerName: form.fullName.trim(),
+          customerEmail: form.email.trim(),
+          customerPhone: form.phone.trim(),
+
+          address: deliveryAddress,
+          deliveryInstructions: form.instructions.trim(),
+
+          items: internalItems,
+
+          subtotal: internalSubtotal,
+          deliveryFee,
+          total: internalSubtotal + deliveryFee,
+
+          payment,
+          paymentStatus,
+
+          status: 'Processing',
+
+          date: orderDate,
+          createdAt: serverTimestamp(),
+        })
+      }
+
+      // =====================================
+      // 10. INDIVIDUAL EXTERNAL SELLER ORDERS
+      // =====================================
+
+      for (const item of sellerItems) {
         const sellerOrderRef = doc(
           collection(db, 'sellerOrders')
         )
@@ -218,26 +368,23 @@ function Checkout() {
           orderId: newOrderNumber,
 
           customerId: firebaseUser.uid,
-          sellerId: product.sellerId,
-          productId: String(product.id),
 
-          customer: form.fullName,
-          customerEmail: form.email,
-          customerPhone: form.phone,
+          sellerId: item.sellerId,
+          productId: item.id,
+
+          customer: form.fullName.trim(),
+          customerEmail: form.email.trim(),
+          customerPhone: form.phone.trim(),
 
           address: deliveryAddress,
 
-          product: product.name,
-          image: product.image,
+          product: item.name,
+          image: item.image,
 
-          date: new Date().toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-          }),
+          date: orderDate,
 
-          amount: product.price * quantity,
-          quantity,
+          amount: item.itemTotal,
+          quantity: item.quantity,
 
           status: 'Processing',
 
@@ -246,33 +393,82 @@ function Checkout() {
       }
 
       // =====================================
-      // 3. SAVE ALL DOCUMENTS TO FIRESTORE
+      // 11. LOG ORDER INFORMATION
+      // =====================================
+
+      console.log(
+        'Submitting Furniture Studio order:',
+        {
+          orderNumber: newOrderNumber,
+          customerId: firebaseUser.uid,
+          totalItems: orderItems.length,
+          internalProducts: internalItems.length,
+          sellerProducts: sellerItems.length,
+          productsPendingOwnershipReview:
+            ownershipReviewItems.length,
+        }
+      )
+
+      // =====================================
+      // 12. SAVE ALL FIRESTORE WRITES
       // =====================================
 
       await batch.commit()
 
-      // SHOW SUCCESS ONLY AFTER FIRESTORE SAVES
+      // =====================================
+      // 13. SUCCESS - ONLY AFTER FIRESTORE SAVE
+      // =====================================
+
+      console.log(
+        'Order successfully saved to Firestore:',
+        newOrderNumber
+      )
+
       setOrderNumber(newOrderNumber)
 
-      // CLEAR CART AFTER SUCCESSFUL SAVE
       clearCart()
 
-    } catch (error) {
+    } catch (error: unknown) {
       console.error(
-        'Firestore order saving failed:',
+        'FURNITURE STUDIO ORDER SAVE FAILED:',
         error
       )
 
-      if (
-        error instanceof Error &&
-        error.message.includes('permission-denied')
+      const firebaseError = error as {
+        code?: string
+        message?: string
+      }
+
+      console.error(
+        'Firebase error code:',
+        firebaseError.code
+      )
+
+      console.error(
+        'Firebase error message:',
+        firebaseError.message
+      )
+
+      if (firebaseError.code === 'permission-denied') {
+        setSaveError(
+          'Firestore permission denied. Your security rules do not allow one or more order writes. Please check orders, internalOrders, and sellerOrders permissions.'
+        )
+      } else if (
+        firebaseError.code === 'unavailable'
       ) {
         setSaveError(
-          'Firestore permission denied. Please check your Firestore security rules.'
+          'Firebase is temporarily unavailable. Please check your internet connection and try again.'
+        )
+      } else if (
+        firebaseError.code === 'unauthenticated'
+      ) {
+        setSaveError(
+          'Your Firebase session has expired. Please log in again.'
         )
       } else {
         setSaveError(
-          'Unable to save your order. Please check your connection and try again.'
+          firebaseError.message ||
+          'Unable to save your order. Please try again.'
         )
       }
 
@@ -384,7 +580,6 @@ function Checkout() {
 
       <div className="checkout-container">
 
-        {/* CHECKOUT HEADING */}
         <div className="checkout-heading">
 
           <span className="checkout-eyebrow">
@@ -400,7 +595,6 @@ function Checkout() {
 
         </div>
 
-        {/* CHECKOUT PROGRESS */}
         <div className="checkout-progress">
 
           <div className="checkout-step completed">
@@ -424,7 +618,6 @@ function Checkout() {
 
         </div>
 
-        {/* CHECKOUT FORM */}
         <form
           className="checkout-layout"
           onSubmit={handleSubmit}
@@ -433,6 +626,7 @@ function Checkout() {
           <div className="checkout-form-column">
 
             {/* CUSTOMER INFORMATION */}
+
             <section className="checkout-section">
 
               <div className="checkout-section-heading">
@@ -505,6 +699,7 @@ function Checkout() {
             </section>
 
             {/* DELIVERY ADDRESS */}
+
             <section className="checkout-section">
 
               <div className="checkout-section-heading">
@@ -626,6 +821,7 @@ function Checkout() {
             </section>
 
             {/* PAYMENT METHOD */}
+
             <section className="checkout-section">
 
               <div className="checkout-section-heading">
@@ -703,6 +899,7 @@ function Checkout() {
             </section>
 
             {/* ERROR MESSAGE */}
+
             {saveError && (
               <div
                 role="alert"
@@ -712,7 +909,6 @@ function Checkout() {
               </div>
             )}
 
-            {/* BACK TO CART */}
             <Link
               to="/cart"
               className="checkout-back-link"
@@ -724,6 +920,7 @@ function Checkout() {
           </div>
 
           {/* ORDER SUMMARY */}
+
           <aside className="checkout-summary">
 
             <div className="checkout-summary-heading">
@@ -731,7 +928,6 @@ function Checkout() {
               <span>{totalItems} items</span>
             </div>
 
-            {/* ALL CART PRODUCTS */}
             <div className="checkout-summary-products">
 
               {cartItems.map((item) => (
@@ -774,13 +970,11 @@ function Checkout() {
 
             <div className="checkout-summary-divider" />
 
-            {/* SUBTOTAL */}
             <div className="checkout-total-row">
               <span>Subtotal</span>
               <strong>{formatPrice(subtotal)}</strong>
             </div>
 
-            {/* DELIVERY FEE */}
             <div className="checkout-total-row">
               <span>Delivery Fee</span>
               <strong>{formatPrice(deliveryFee)}</strong>
@@ -788,13 +982,11 @@ function Checkout() {
 
             <div className="checkout-summary-divider" />
 
-            {/* GRAND TOTAL */}
             <div className="checkout-grand-total">
               <span>Total Amount</span>
               <strong>{formatPrice(total)}</strong>
             </div>
 
-            {/* PLACE ORDER */}
             <button
               type="submit"
               className="checkout-place-order"

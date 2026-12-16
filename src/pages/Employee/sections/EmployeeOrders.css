@@ -918,3 +918,181 @@
     transition: none !important;
   }
 }
+
+
+
+/* =====================================
+   EMPLOYEE ORDER REPORT
+===================================== */
+
+.employee-order-report-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 22px;
+  padding: 13px 18px;
+  border: 1px solid #c99b45;
+  border-radius: 8px;
+  background: transparent;
+  color: #b58936;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.employee-order-report-button:hover {
+  background: #c99b45;
+  color: #fff;
+}
+
+.employee-order-report-form {
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid #e8e1d5;
+  border-radius: 10px;
+  background: #faf9f6;
+}
+
+.employee-order-report-form h3 {
+  margin: 0 0 18px;
+  font-size: 17px;
+  color: #29251f;
+}
+
+.employee-order-report-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 15px;
+}
+
+.employee-order-report-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #514a40;
+}
+
+.employee-order-report-field input,
+.employee-order-report-field select,
+.employee-order-report-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #ddd6ca;
+  border-radius: 7px;
+  background: #fff;
+  color: #29251f;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.employee-order-report-field input:focus,
+.employee-order-report-field select:focus,
+.employee-order-report-field textarea:focus {
+  border-color: #c99b45;
+  box-shadow: 0 0 0 2px rgba(201, 155, 69, 0.12);
+}
+
+.employee-order-report-field textarea {
+  resize: vertical;
+  min-height: 95px;
+}
+
+.employee-order-report-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.employee-order-report-actions button {
+  padding: 11px 17px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.employee-order-report-cancel {
+  border: 1px solid #ddd6ca;
+  background: #fff;
+  color: #514a40;
+}
+
+.employee-order-report-submit {
+  border: 1px solid #b58936;
+  background: #b58936;
+  color: #fff;
+}
+
+.employee-order-report-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.employee-order-report-success,
+.employee-order-report-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.employee-order-report-success {
+  background: #edf7ef;
+  color: #287a3d;
+}
+
+.employee-order-report-error {
+  background: #fff0ef;
+  color: #b42318;
+}
+
+.employee-order-products-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.employee-order-products-list strong {
+  font-size: 13px;
+}
+
+.employee-order-status-control small {
+  display: block;
+  margin-top: 8px;
+  color: #777;
+  font-size: 12px;
+}
+
+.employee-dark .employee-order-report-form {
+  background: #252525;
+  border-color: #444;
+}
+
+.employee-dark .employee-order-report-form h3,
+.employee-dark .employee-order-report-field label {
+  color: #eee;
+}
+
+.employee-dark .employee-order-report-field input,
+.employee-dark .employee-order-report-field select,
+.employee-dark .employee-order-report-field textarea {
+  background: #303030;
+  border-color: #555;
+  color: #fff;
+}
+
+.employee-dark .employee-order-report-cancel {
+  background: #303030;
+  border-color: #555;
+  color: #eee;
+}

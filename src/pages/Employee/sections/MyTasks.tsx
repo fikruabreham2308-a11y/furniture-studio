@@ -1,6 +1,7 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import './MyTasks.css'
+
 import {
   ClipboardList,
   Clock,
@@ -17,11 +18,24 @@ import {
   Filter,
 } from 'lucide-react'
 
+import {
+  collection,
+  doc,
+  onSnapshot,
+  query,
+  where,
+  updateDoc,
+  serverTimestamp,
+} from 'firebase/firestore'
+
+import { db } from '../../../config/firebase'
+import { useAuth } from '../../../context/AuthContext'
+
 type TaskStatus = 'Pending' | 'In Progress' | 'Completed'
 type TaskPriority = 'High' | 'Medium' | 'Low'
 
 interface Task {
-  id: number
+  id: string
   title: string
   description: string
   category: string
@@ -30,67 +44,62 @@ interface Task {
   dueDate: string
 }
 
-const initialTasks: Task[] = [
-  {
-    id: 1,
-    title: 'Process Customer Orders',
-    description: 'Review and process newly assigned customer orders.',
-    category: 'Order Management',
-    priority: 'High',
-    status: 'Pending',
-    dueDate: 'Nov 28, 2026',
-  },
-  {
-    id: 2,
-    title: 'Update Product Inventory',
-    description: 'Verify stock quantities and update product inventory.',
-    category: 'Product Management',
-    priority: 'High',
-    status: 'In Progress',
-    dueDate: 'Nov 29, 2026',
-  },
-  {
-    id: 3,
-    title: 'Contact New Customers',
-    description: 'Follow up with recently registered customers.',
-    category: 'Customer Management',
-    priority: 'Medium',
-    status: 'Pending',
-    dueDate: 'Nov 30, 2026',
-  },
-  {
-    id: 4,
-    title: 'Prepare Daily Sales Report',
-    description: 'Review daily sales and prepare the assigned report.',
-    category: 'Reports',
-    priority: 'Medium',
-    status: 'Completed',
-    dueDate: 'Nov 26, 2026',
-  },
-  {
-    id: 5,
-    title: 'Verify Furniture Products',
-    description: 'Check product details, prices, and availability.',
-    category: 'Product Management',
-    priority: 'Low',
-    status: 'In Progress',
-    dueDate: 'Dec 01, 2026',
-  },
-  {
-    id: 6,
-    title: 'Review Pending Orders',
-    description: 'Check pending orders and update their processing status.',
-    category: 'Order Management',
-    priority: 'High',
-    status: 'Completed',
-    dueDate: 'Nov 25, 2026',
-  },
-]
-
 function MyTasks() {
-  const [tasks, setTasks] = useState<Task[]>(initialTasks)
+  const { firebaseUser } = useAuth()
+
+  const [tasks, setTasks] = useState<Task[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null)
+
+  // Listen only to tasks assigned to the currently signed-in employee.
+  useEffect(() => {
+    if (!firebaseUser?.uid) {
+      setTasks([])
+      setIsLoading(false)
+      return
+    }
+
+    setIsLoading(true)
+    setError('')
+
+    const tasksQuery = query(
+      collection(db, 'employeeTasks'),
+      where('employeeId', '==', firebaseUser.uid)
+    )
+
+    const unsubscribe = onSnapshot(
+      tasksQuery,
+      snapshot => {
+        const loadedTasks: Task[] = snapshot.docs.map(taskDoc => {
+          const data = taskDoc.data()
+
+          return {
+            id: taskDoc.id,
+            title: data.title ?? '',
+            description: data.description ?? '',
+            category: data.category ?? '',
+            priority: data.priority ?? 'Medium',
+            status: data.status ?? 'Pending',
+            dueDate: data.dueDate ?? '',
+          }
+        })
+
+        setTasks(loadedTasks)
+        setIsLoading(false)
+        setError('')
+      },
+      snapshotError => {
+        console.error('Error loading employee tasks:', snapshotError)
+        setError('Unable to load your assigned tasks. Please try again.')
+        setIsLoading(false)
+      }
+    )
+
+    return () => unsubscribe()
+  }, [firebaseUser?.uid])
 
   const stats = useMemo(() => ({
     total: tasks.length,
@@ -112,26 +121,49 @@ function MyTasks() {
     })
   }, [tasks, searchTerm, statusFilter])
 
-  const updateTaskStatus = (id: number) => {
-    setTasks(previousTasks =>
-      previousTasks.map(task => {
-        if (task.id !== id) return task
+  // Save task status changes to Firestore.
+  const updateTaskStatus = async (task: Task) => {
+    if (!firebaseUser?.uid || updatingTaskId) return
+    if (task.status === 'Completed') return
 
-        const nextStatus: Record<TaskStatus, TaskStatus> = {
-          Pending: 'In Progress',
-          'In Progress': 'Completed',
-          Completed: 'Completed',
-        }
+    const nextStatus: TaskStatus =
+      task.status === 'Pending' ? 'In Progress' : 'Completed'
 
-        return { ...task, status: nextStatus[task.status] }
+    try {
+      setUpdatingTaskId(task.id)
+      setError('')
+
+      await updateDoc(doc(db, 'employeeTasks', task.id), {
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
       })
-    )
+    } catch (updateError) {
+      console.error('Error updating task status:', updateError)
+      setError('Unable to update task status. Please try again.')
+    } finally {
+      setUpdatingTaskId(null)
+    }
   }
 
   const getNextAction = (status: TaskStatus) => {
     if (status === 'Pending') return 'Start Task'
     if (status === 'In Progress') return 'Complete Task'
     return 'Completed'
+  }
+
+  // Format YYYY-MM-DD dates for display.
+  const formatDueDate = (date: string) => {
+    if (!date) return 'Not specified'
+
+    const parsedDate = new Date(`${date}T00:00:00`)
+
+    if (Number.isNaN(parsedDate.getTime())) return date
+
+    return parsedDate.toLocaleDateString('en-US', {
+      month: 'short',
+      day: '2-digit',
+      year: 'numeric',
+    })
   }
 
   return (
@@ -245,7 +277,19 @@ function MyTasks() {
         {/* Task List */}
         <div className="employee-tasks-list">
 
-          {filteredTasks.length > 0 ? (
+          {error ? (
+            <div className="employee-tasks-empty">
+              <AlertCircle size={38} />
+              <h3>Something Went Wrong</h3>
+              <p>{error}</p>
+            </div>
+          ) : isLoading ? (
+            <div className="employee-tasks-empty">
+              <Clock size={38} />
+              <h3>Loading Tasks...</h3>
+              <p>Please wait while your assigned tasks are loading.</p>
+            </div>
+          ) : filteredTasks.length > 0 ? (
             filteredTasks.map(task => (
               <article className="employee-task-card" key={task.id}>
 
@@ -278,7 +322,7 @@ function MyTasks() {
 
                       <span>
                         <CalendarDays size={14} />
-                        Due: {task.dueDate}
+                        Due: {formatDueDate(task.dueDate)}
                       </span>
                     </div>
 
@@ -294,16 +338,20 @@ function MyTasks() {
                   <button
                     type="button"
                     className={`employee-task-action-button ${task.status === 'Completed' ? 'is-completed' : ''}`}
-                    onClick={() => updateTaskStatus(task.id)}
-                    disabled={task.status === 'Completed'}
+                    onClick={() => updateTaskStatus(task)}
+                    disabled={task.status === 'Completed' || updatingTaskId !== null}
                   >
                     {task.status === 'Pending' && <Play size={14} />}
                     {task.status === 'In Progress' && <Check size={15} />}
                     {task.status === 'Completed' && <CheckCircle size={15} />}
 
-                    {getNextAction(task.status)}
+                    {updatingTaskId === task.id
+                      ? 'Updating...'
+                      : getNextAction(task.status)}
 
-                    {task.status !== 'Completed' && <ArrowRight size={14} />}
+                    {task.status !== 'Completed' && updatingTaskId !== task.id && (
+                      <ArrowRight size={14} />
+                    )}
                   </button>
 
                 </div>
@@ -313,8 +361,12 @@ function MyTasks() {
           ) : (
             <div className="employee-tasks-empty">
               <ClipboardList size={38} />
-              <h3>No Tasks Found</h3>
-              <p>Try changing your search or status filter.</p>
+              <h3>{tasks.length === 0 ? 'No Assigned Tasks' : 'No Tasks Found'}</h3>
+              <p>
+                {tasks.length === 0
+                  ? 'You do not have any tasks assigned yet.'
+                  : 'Try changing your search or status filter.'}
+              </p>
             </div>
           )}
 

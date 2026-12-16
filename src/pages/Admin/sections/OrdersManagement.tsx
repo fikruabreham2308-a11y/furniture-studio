@@ -23,6 +23,7 @@ import {
   serverTimestamp,
   updateDoc,
   getDocs,
+  getDoc,
   query,
   where,
   writeBatch,
@@ -305,56 +306,79 @@ function OrdersManagement() {
     (order) => order.status === 'Delivered',
   ).length
 
-  // Save order changes and synchronize seller order statuses.
-  const updateOrder = async (
-    orderId: string,
-    changes: Partial<Pick<Order, 'status' | 'paymentStatus'>>,
-    sellerOrderId?: string,
-  ) => {
-    try {
-      const orderRef = doc(db, 'orders', orderId)
+  // Save order changes and synchronize internal and seller orders.
+const updateOrder = async (
+  orderId: string,
+  changes: Partial<Pick<Order, 'status' | 'paymentStatus'>>,
+  sellerOrderId?: string,
+) => {
+  try {
+    const orderRef = doc(db, 'orders', orderId)
 
-      // Synchronize the parent order and its seller orders.
-      if (changes.status && sellerOrderId) {
-        const sellerOrdersQuery = query(
-          collection(db, 'sellerOrders'),
-          where('orderId', '==', sellerOrderId),
-        )
-
-        const sellerOrdersSnapshot = await getDocs(sellerOrdersQuery)
-
-        const batch = writeBatch(db)
-
-        batch.update(orderRef, {
-          ...changes,
-          updatedAt: serverTimestamp(),
-        })
-
-        sellerOrdersSnapshot.docs.forEach((sellerOrder) => {
-          batch.update(sellerOrder.ref, {
-            status: changes.status,
-            updatedAt: serverTimestamp(),
-          })
-        })
-
-        await batch.commit()
-      } else {
-        // Payment status changes affect only the main customer order.
-        await updateDoc(orderRef, {
-          ...changes,
-          updatedAt: serverTimestamp(),
-        })
-      }
+    // Payment status changes affect only the main customer order.
+    if (!changes.status) {
+      await updateDoc(orderRef, {
+        ...changes,
+        updatedAt: serverTimestamp(),
+      })
 
       setLoadError('')
-    } catch (error) {
-      console.error('Error updating order:', error)
-      setLoadError(
-        'Unable to update this order. Please check your permissions and try again.',
-      )
+      return
     }
-  }
 
+    // Find the corresponding internal order.
+    const internalOrderRef = doc(db, 'internalOrders', orderId)
+    const internalOrderSnapshot = await getDoc(internalOrderRef)
+
+    // Find seller orders belonging to this customer order.
+    let sellerOrdersSnapshot = null
+
+    if (sellerOrderId) {
+      const sellerOrdersQuery = query(
+        collection(db, 'sellerOrders'),
+        where('orderId', '==', sellerOrderId),
+      )
+
+      sellerOrdersSnapshot = await getDocs(sellerOrdersQuery)
+    }
+
+    // Update all related documents together.
+    const batch = writeBatch(db)
+
+    // Update the main customer order.
+    batch.update(orderRef, {
+      ...changes,
+      updatedAt: serverTimestamp(),
+    })
+
+    // Update the internal order if one exists.
+    if (internalOrderSnapshot.exists()) {
+      batch.update(internalOrderRef, {
+        status: changes.status,
+        updatedAt: serverTimestamp(),
+      })
+    }
+
+    // Update all associated seller orders.
+    sellerOrdersSnapshot?.docs.forEach((sellerOrder) => {
+      batch.update(sellerOrder.ref, {
+        status: changes.status,
+        updatedAt: serverTimestamp(),
+      })
+    })
+
+    // Commit all changes together.
+    await batch.commit()
+
+    setLoadError('')
+  } catch (error) {
+    console.error('Error updating order:', error)
+
+    setLoadError(
+      'Unable to update this order. Please check your permissions and try again.',
+    )
+  }
+}
   const cancelOrder = (order: Order) => {
     const confirmed = window.confirm(
       `Are you sure you want to cancel order ${order.id}?`,

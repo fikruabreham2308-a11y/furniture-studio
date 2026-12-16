@@ -3,6 +3,7 @@
    ADMIN DASHBOARD SECTION TYPES
 ========================================= */
 
+
 export type AdminSection =
   | 'Overview'
   | 'Product Management'
@@ -11,11 +12,13 @@ export type AdminSection =
   | 'Order Management'
   | 'Payments & Earnings'
   | 'Delivery Task Assignment'
+  | 'Employee Task Assignment'
   | 'Delivery Earnings Management'
   | 'Analytics & Reports'
   | 'User Management'
   | 'Super Admin'
   | 'Admin Settings'
+
 
 /* =========================================
    ORDER TYPES

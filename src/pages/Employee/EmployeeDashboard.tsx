@@ -94,7 +94,9 @@ function EmployeeDashboard() {
 
       default:
         return <EmployeeOverview />
-    }
+        case 'Order Management':
+     return <EmployeeOrders />
+     }
   }
 
   return (

@@ -16,6 +16,7 @@ import {
   Home,
   Truck,
   BadgeDollarSign,
+  ClipboardList,
 } from 'lucide-react'
 
 import { useNavigate } from 'react-router-dom'
@@ -40,13 +41,9 @@ const navigation: {
   { label: 'Customer Management', icon: Users },
   { label: 'Order Management', icon: ShoppingCart },
   { label: 'Delivery Task Assignment', icon: Truck },
-
-  // New separate delivery earnings management page.
+  { label: 'Employee Task Assignment', icon: ClipboardList },
   { label: 'Delivery Earnings Management', icon: BadgeDollarSign },
-
-  // Existing payment management page.
   { label: 'Payments & Earnings', icon: Wallet },
-
   { label: 'Analytics & Reports', icon: ChartNoAxesCombined },
   { label: 'User Management', icon: UserCog },
   { label: 'Super Admin', icon: ShieldCheck },
@@ -68,7 +65,6 @@ export default function AdminSidebar({
     onClose()
   }
 
-  // Show Super Admin navigation only to Super Admin accounts.
   const visibleNavigation = navigation.filter(
     ({ label }) =>
       label !== 'Super Admin' || isSuperAdmin
@@ -137,8 +133,6 @@ export default function AdminSidebar({
         </nav>
 
         <div className="admin-sidebar-bottom">
-
-          {/* Return to Home */}
           <button
             type="button"
             className="admin-home-button"
@@ -148,7 +142,6 @@ export default function AdminSidebar({
             <span>Back to Home</span>
           </button>
 
-          {/* Logout */}
           <button
             className="admin-logout"
             onClick={onLogout}
@@ -156,7 +149,6 @@ export default function AdminSidebar({
             <LogOut size={18} />
             Logout
           </button>
-
         </div>
       </aside>
     </>
