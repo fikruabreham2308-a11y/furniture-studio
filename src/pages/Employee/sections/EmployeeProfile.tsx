@@ -14,23 +14,135 @@ import {
   BadgeCheck,
   Contact,
 } from 'lucide-react'
+
+import { doc, serverTimestamp, updateDoc } from 'firebase/firestore'
+import { db } from '../../../config/firebase'
+import { useAuth } from '../../../context/AuthContext'
+
 import './EmployeeProfile.css'
 
 function EmployeeProfile() {
+  const { firebaseUser, profile, loading, refreshProfile } = useAuth()
+
+  const formatDate = (value: unknown): string => {
+    if (!value) return 'Not recorded'
+
+    let date: Date | null = null
+
+    if (value instanceof Date) {
+      date = value
+    } else if (
+      typeof value === 'object' &&
+      value !== null &&
+      'toDate' in value &&
+      typeof value.toDate === 'function'
+    ) {
+      date = value.toDate()
+    }
+
+    if (!date || Number.isNaN(date.getTime())) {
+      return 'Not recorded'
+    }
+
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    })
+  }
+
+  const formatRole = (role: string): string => {
+    return role
+      .replace(/([A-Z])/g, ' $1')
+      .replace(/^./, (character) => character.toUpperCase())
+  }
+
+  const formatStatus = (status: string): string => {
+    return status
+      ? status.charAt(0).toUpperCase() + status.slice(1)
+      : 'Unknown'
+  }
+
+  const handleEditProfile = async () => {
+    if (!firebaseUser || !profile) {
+      alert('Your account information is not available.')
+      return
+    }
+
+    const newName = window.prompt(
+      'Enter your full name:',
+      profile.fullName
+    )
+
+    if (newName === null) return
+
+    if (!newName.trim()) {
+      alert('Full name cannot be empty.')
+      return
+    }
+
+    const newPhone = window.prompt(
+      'Enter your phone number:',
+      profile.phone ?? ''
+    )
+
+    if (newPhone === null) return
+
+    try {
+      const userRef = doc(db, 'users', firebaseUser.uid)
+
+      await updateDoc(userRef, {
+        fullName: newName.trim(),
+        phone: newPhone.trim(),
+        updatedAt: serverTimestamp(),
+      })
+
+      await refreshProfile()
+
+      alert('Your profile was updated successfully.')
+    } catch (error) {
+      console.error('Profile update failed:', error)
+
+      alert('Unable to update your profile. Please try again.')
+    }
+  }
+
+  const handlePhotoUpload = () => {
+    alert(
+      'Profile photo upload is not configured yet.'
+    )
+  }
+
+  if (loading) {
+    return (
+      <section className="employee-profile-section">
+        <p>Loading your profile...</p>
+      </section>
+    )
+  }
+
+  if (!firebaseUser || !profile) {
+    return (
+      <section className="employee-profile-section">
+        <p>Unable to load your employee profile.</p>
+      </section>
+    )
+  }
+
   const employee = {
-    name: 'Abebe Kebede',
-    id: 'EMP-2026-001',
-    role: 'Sales & Operations Employee',
-    department: 'Sales Department',
-    email: 'abebe.kebede@furniturestudio.com',
-    phone: '+251 911 234 567',
-    location: 'Addis Ababa, Ethiopia',
-    joinDate: 'January 15, 2025',
-    employmentType: 'Full Time',
-    manager: 'Admin Manager',
-    status: 'Active',
-    address: 'Bole, Addis Ababa, Ethiopia',
-    bio: 'Dedicated employee focused on customer satisfaction, order management, and maintaining accurate product information.',
+    name: profile.fullName || 'Not provided',
+    id: 'Not assigned',
+    role: formatRole(profile.role || 'employee'),
+    department: 'Not assigned',
+    email: profile.email || firebaseUser.email || 'Not provided',
+    phone: profile.phone?.trim() || 'Not provided',
+    location: 'Not provided',
+    joinDate: formatDate(profile.createdAt),
+    employmentType: 'Not recorded',
+    manager: 'Not assigned',
+    status: formatStatus(profile.status),
+    address: 'Not provided',
+    bio: 'No professional introduction has been added to your profile.',
   }
 
   return (
@@ -39,14 +151,18 @@ function EmployeeProfile() {
       {/* PAGE HEADING */}
       <div className="employee-profile-heading">
         <div>
-          <span className="employee-profile-eyebrow">ACCOUNT MANAGEMENT</span>
+          <span className="employee-profile-eyebrow">
+            ACCOUNT MANAGEMENT
+          </span>
           <h2>My Profile</h2>
-          <p>View your personal information and employment details.</p>
+          <p>
+            View your personal information and employment details.
+          </p>
         </div>
 
         <button
           className="employee-profile-edit-btn"
-          onClick={() => alert('Profile editing will be available after backend integration.')}
+          onClick={handleEditProfile}
         >
           <Edit3 size={16} />
           Edit Profile
@@ -68,7 +184,7 @@ function EmployeeProfile() {
             <button
               className="employee-profile-camera-btn"
               title="Change profile photo"
-              onClick={() => alert('Profile photo upload will be available later.')}
+              onClick={handlePhotoUpload}
             >
               <Camera size={15} />
             </button>
@@ -77,6 +193,7 @@ function EmployeeProfile() {
           <div className="employee-profile-identity">
             <div className="employee-profile-name-row">
               <h3>{employee.name}</h3>
+
               <span className="employee-profile-verified">
                 <BadgeCheck size={15} />
                 Verified Employee
@@ -216,7 +333,7 @@ function EmployeeProfile() {
                 <CalendarDays size={17} />
               </div>
               <div>
-                <span>Joining Date</span>
+                <span>Account Created</span>
                 <strong>{employee.joinDate}</strong>
               </div>
             </div>
@@ -280,7 +397,7 @@ function EmployeeProfile() {
               <span>Account Status</span>
               <strong className="employee-profile-account-active">
                 <span />
-                Active
+                {employee.status}
               </strong>
             </div>
 
@@ -291,12 +408,12 @@ function EmployeeProfile() {
 
             <div>
               <span>Department</span>
-              <strong>Sales</strong>
+              <strong>{employee.department}</strong>
             </div>
 
             <div>
               <span>Account Type</span>
-              <strong>Employee</strong>
+              <strong>{employee.role}</strong>
             </div>
           </div>
         </div>

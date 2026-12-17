@@ -1,60 +1,53 @@
 
 import { useEffect, useMemo, useState } from 'react'
-import './MyTasks.css'
 
 import {
   ClipboardList,
   Clock,
   CheckCircle,
   AlertCircle,
-  Search,
   CalendarDays,
-  ArrowRight,
-  Play,
-  Check,
+  CalendarCheck,
+  TrendingUp,
+  Activity,
   Package,
-  Users,
-  FileText,
-  Filter,
 } from 'lucide-react'
 
 import {
   collection,
-  doc,
   onSnapshot,
   query,
   where,
-  updateDoc,
-  serverTimestamp,
 } from 'firebase/firestore'
 
 import { db } from '../../../config/firebase'
 import { useAuth } from '../../../context/AuthContext'
 
-type TaskStatus = 'Pending' | 'In Progress' | 'Completed'
-type TaskPriority = 'High' | 'Medium' | 'Low'
+import './EmployeeOverview.css'
 
-interface Task {
+type TaskStatus = 'Pending' | 'In Progress' | 'Completed'
+
+interface EmployeeTask {
   id: string
   title: string
   description: string
   category: string
-  priority: TaskPriority
+  priority: string
   status: TaskStatus
   dueDate: string
 }
 
-function MyTasks() {
+function EmployeeOverview() {
   const { firebaseUser } = useAuth()
 
-  const [tasks, setTasks] = useState<Task[]>([])
-  const [searchTerm, setSearchTerm] = useState('')
-  const [statusFilter, setStatusFilter] = useState('All')
+  const [tasks, setTasks] = useState<EmployeeTask[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
-  const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null)
 
-  // Listen only to tasks assigned to the currently signed-in employee.
+  // =====================================
+  // LOAD CURRENT EMPLOYEE TASKS
+  // =====================================
+
   useEffect(() => {
     if (!firebaseUser?.uid) {
       setTasks([])
@@ -73,16 +66,26 @@ function MyTasks() {
     const unsubscribe = onSnapshot(
       tasksQuery,
       snapshot => {
-        const loadedTasks: Task[] = snapshot.docs.map(taskDoc => {
+        const loadedTasks: EmployeeTask[] = snapshot.docs.map(taskDoc => {
           const data = taskDoc.data()
+
+          const validStatuses: TaskStatus[] = [
+            'Pending',
+            'In Progress',
+            'Completed',
+          ]
+
+          const status = validStatuses.includes(data.status)
+            ? data.status as TaskStatus
+            : 'Pending'
 
           return {
             id: taskDoc.id,
             title: data.title ?? '',
             description: data.description ?? '',
-            category: data.category ?? '',
+            category: data.category ?? 'General',
             priority: data.priority ?? 'Medium',
-            status: data.status ?? 'Pending',
+            status,
             dueDate: data.dueDate ?? '',
           }
         })
@@ -92,8 +95,9 @@ function MyTasks() {
         setError('')
       },
       snapshotError => {
-        console.error('Error loading employee tasks:', snapshotError)
-        setError('Unable to load your assigned tasks. Please try again.')
+        console.error('Error loading employee overview:', snapshotError)
+
+        setError('Unable to load your employee information.')
         setIsLoading(false)
       }
     )
@@ -101,63 +105,71 @@ function MyTasks() {
     return () => unsubscribe()
   }, [firebaseUser?.uid])
 
-  const stats = useMemo(() => ({
-    total: tasks.length,
-    pending: tasks.filter(task => task.status === 'Pending').length,
-    inProgress: tasks.filter(task => task.status === 'In Progress').length,
-    completed: tasks.filter(task => task.status === 'Completed').length,
-  }), [tasks])
+  // =====================================
+  // CALCULATE TASK STATISTICS
+  // =====================================
 
-  const filteredTasks = useMemo(() => {
-    return tasks.filter(task => {
-      const matchesSearch =
-        task.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        task.category.toLowerCase().includes(searchTerm.toLowerCase())
+  const stats = useMemo(() => {
+    const total = tasks.length
 
-      const matchesStatus =
-        statusFilter === 'All' || task.status === statusFilter
+    const pending = tasks.filter(
+      task => task.status === 'Pending'
+    ).length
 
-      return matchesSearch && matchesStatus
-    })
-  }, [tasks, searchTerm, statusFilter])
+    const inProgress = tasks.filter(
+      task => task.status === 'In Progress'
+    ).length
 
-  // Save task status changes to Firestore.
-  const updateTaskStatus = async (task: Task) => {
-    if (!firebaseUser?.uid || updatingTaskId) return
-    if (task.status === 'Completed') return
+    const completed = tasks.filter(
+      task => task.status === 'Completed'
+    ).length
 
-    const nextStatus: TaskStatus =
-      task.status === 'Pending' ? 'In Progress' : 'Completed'
+    const remaining = total - completed
 
-    try {
-      setUpdatingTaskId(task.id)
-      setError('')
+    const completionRate = total > 0
+      ? Math.round((completed / total) * 100)
+      : 0
 
-      await updateDoc(doc(db, 'employeeTasks', task.id), {
-        status: nextStatus,
-        updatedAt: serverTimestamp(),
-      })
-    } catch (updateError) {
-      console.error('Error updating task status:', updateError)
-      setError('Unable to update task status. Please try again.')
-    } finally {
-      setUpdatingTaskId(null)
+    return {
+      total,
+      pending,
+      inProgress,
+      completed,
+      remaining,
+      completionRate,
     }
-  }
+  }, [tasks])
 
-  const getNextAction = (status: TaskStatus) => {
-    if (status === 'Pending') return 'Start Task'
-    if (status === 'In Progress') return 'Complete Task'
-    return 'Completed'
-  }
+  // =====================================
+  // CALCULATE TASK CATEGORIES
+  // =====================================
 
-  // Format YYYY-MM-DD dates for display.
+  const categories = useMemo(() => {
+    const categoryCounts: Record<string, number> = {}
+
+    tasks.forEach(task => {
+      const category = task.category || 'General'
+
+      categoryCounts[category] =
+        (categoryCounts[category] || 0) + 1
+    })
+
+    return Object.entries(categoryCounts)
+      .sort((a, b) => b[1] - a[1])
+  }, [tasks])
+
+  // =====================================
+  // FORMAT DUE DATE
+  // =====================================
+
   const formatDueDate = (date: string) => {
     if (!date) return 'Not specified'
 
     const parsedDate = new Date(`${date}T00:00:00`)
 
-    if (Number.isNaN(parsedDate.getTime())) return date
+    if (Number.isNaN(parsedDate.getTime())) {
+      return date
+    }
 
     return parsedDate.toLocaleDateString('en-US', {
       month: 'short',
@@ -166,215 +178,358 @@ function MyTasks() {
     })
   }
 
-  return (
-    <section className="employee-section employee-tasks-section">
+  // =====================================
+  // CURRENT DATE
+  // =====================================
 
-      {/* Page Heading */}
-      <div className="employee-section-heading">
+  const today = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  })
+
+  const employeeName =
+    firebaseUser?.displayName?.trim() || 'Employee'
+
+  return (
+    <section className="employee-section employee-overview-section">
+
+      {/* Welcome Section */}
+
+      <div className="employee-welcome">
         <div>
-          <span className="employee-eyebrow">WORKSPACE</span>
-          <h2>My Tasks</h2>
-          <p>Manage your assigned responsibilities and track your progress.</p>
+          <span className="employee-eyebrow">
+            EMPLOYEE WORKSPACE / OVERVIEW
+          </span>
+
+          <h2>Welcome Back, {employeeName}!</h2>
+
+          <p>
+            Here is your current work summary, assigned responsibilities,
+            and task performance.
+          </p>
         </div>
 
-        <div className="employee-task-heading-info">
-          <ClipboardList size={19} />
-          <span>{stats.total} Assigned Tasks</span>
+        <div className="employee-welcome-date">
+          <CalendarDays size={18} />
+          <span>{today}</span>
         </div>
       </div>
 
-      {/* Statistics */}
-      <div className="employee-stats-grid employee-task-stats">
+      {/* Task Statistics */}
+
+      <div className="employee-stats-grid employee-overview-stats">
 
         <div className="employee-stat-card">
-          <div className="employee-stat-icon task-total-icon">
+          <div className="employee-stat-icon gold">
             <ClipboardList size={22} />
           </div>
-          <div>
-            <h3>Total Tasks</h3>
-            <strong>{stats.total}</strong>
-            <span>All assigned tasks</span>
-          </div>
+
+          <h3>{isLoading ? '...' : stats.total}</h3>
+          <span>Assigned Tasks</span>
+          <small>All your assigned tasks</small>
         </div>
 
         <div className="employee-stat-card">
-          <div className="employee-stat-icon task-pending-icon">
+          <div className="employee-stat-icon orange">
             <Clock size={22} />
           </div>
-          <div>
-            <h3>Pending</h3>
-            <strong>{stats.pending}</strong>
-            <span>Waiting to start</span>
-          </div>
+
+          <h3>{isLoading ? '...' : stats.pending}</h3>
+          <span>Pending Tasks</span>
+          <small>Waiting to start</small>
         </div>
 
         <div className="employee-stat-card">
-          <div className="employee-stat-icon task-progress-icon">
+          <div className="employee-stat-icon blue">
             <AlertCircle size={22} />
           </div>
-          <div>
-            <h3>In Progress</h3>
-            <strong>{stats.inProgress}</strong>
-            <span>Currently working</span>
-          </div>
+
+          <h3>{isLoading ? '...' : stats.inProgress}</h3>
+          <span>In Progress</span>
+          <small>Currently working</small>
         </div>
 
         <div className="employee-stat-card">
-          <div className="employee-stat-icon task-completed-icon">
+          <div className="employee-stat-icon green">
             <CheckCircle size={22} />
           </div>
-          <div>
-            <h3>Completed</h3>
-            <strong>{stats.completed}</strong>
-            <span>Successfully finished</span>
-          </div>
+
+          <h3>{isLoading ? '...' : stats.completed}</h3>
+          <span>Completed Tasks</span>
+          <small>Successfully finished</small>
         </div>
 
       </div>
 
-      {/* Tasks Panel */}
-      <div className="employee-panel employee-tasks-panel">
+      {/* Main Overview Grid */}
 
-        <div className="employee-panel-header">
-          <div>
-            <h3>Assigned Tasks</h3>
-            <p>View and manage your assigned work.</p>
-          </div>
+      <div className="employee-overview-grid">
 
-          <span className="employee-task-count">
-            {filteredTasks.length} Tasks
-          </span>
-        </div>
+        {/* Assigned Tasks */}
 
-        {/* Search and Filters */}
-        <div className="employee-tasks-toolbar">
+        <div className="employee-panel employee-overview-tasks">
 
-          <div className="employee-product-search employee-task-search">
-            <Search size={18} />
-            <input
-              type="text"
-              placeholder="Search tasks or categories..."
-              value={searchTerm}
-              onChange={event => setSearchTerm(event.target.value)}
-            />
-          </div>
-
-          <div className="employee-tasks-filters">
-            <Filter size={17} />
-            <select
-              value={statusFilter}
-              onChange={event => setStatusFilter(event.target.value)}
-            >
-              <option value="All">All Status</option>
-              <option value="Pending">Pending</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Completed">Completed</option>
-            </select>
-          </div>
-
-        </div>
-
-        {/* Task List */}
-        <div className="employee-tasks-list">
-
-          {error ? (
-            <div className="employee-tasks-empty">
-              <AlertCircle size={38} />
-              <h3>Something Went Wrong</h3>
-              <p>{error}</p>
+          <div className="employee-panel-header">
+            <div>
+              <h3>My Assigned Tasks</h3>
+              <p>Your responsibilities from Admin</p>
             </div>
-          ) : isLoading ? (
-            <div className="employee-tasks-empty">
-              <Clock size={38} />
-              <h3>Loading Tasks...</h3>
-              <p>Please wait while your assigned tasks are loading.</p>
-            </div>
-          ) : filteredTasks.length > 0 ? (
-            filteredTasks.map(task => (
-              <article className="employee-task-card" key={task.id}>
 
-                <div className="employee-task-main">
+            <ClipboardList size={21} />
+          </div>
+
+          <div className="employee-overview-task-list">
+
+            {error ? (
+              <div className="employee-tasks-empty">
+                <AlertCircle size={32} />
+                <p>{error}</p>
+              </div>
+            ) : isLoading ? (
+              <div className="employee-tasks-empty">
+                <Clock size={32} />
+                <p>Loading your assigned tasks...</p>
+              </div>
+            ) : tasks.length > 0 ? (
+              tasks.slice(0, 4).map(task => (
+                <div
+                  className="employee-overview-task-row"
+                  key={task.id}
+                >
 
                   <div className="employee-task-icon">
-                    {task.category === 'Order Management' && <Package size={21} />}
-                    {task.category === 'Product Management' && <ClipboardList size={21} />}
-                    {task.category === 'Customer Management' && <Users size={21} />}
-                    {task.category === 'Reports' && <FileText size={21} />}
+                    <ClipboardList size={19} />
                   </div>
 
-                  <div className="employee-task-details">
+                  <div className="employee-task-info">
+                    <strong>{task.title}</strong>
 
-                    <div className="employee-task-title-row">
-                      <h4>{task.title}</h4>
+                    <span>{task.category}</span>
 
-                      <span className={`employee-task-priority ${task.priority.toLowerCase()}`}>
-                        {task.priority} Priority
-                      </span>
-                    </div>
-
-                    <p>{task.description}</p>
-
-                    <div className="employee-task-meta">
-                      <span>
-                        <ClipboardList size={14} />
-                        {task.category}
-                      </span>
-
-                      <span>
-                        <CalendarDays size={14} />
-                        Due: {formatDueDate(task.dueDate)}
-                      </span>
-                    </div>
-
+                    <small>
+                      <CalendarDays size={12} />
+                      Due: {formatDueDate(task.dueDate)}
+                    </small>
                   </div>
-                </div>
 
-                <div className="employee-task-actions">
-
-                  <span className={`employee-task-status ${task.status.toLowerCase().replace(' ', '-')}`}>
+                  <span
+                    className={`employee-status ${
+                      task.status === 'Pending'
+                        ? 'pending'
+                        : task.status === 'In Progress'
+                        ? 'progress'
+                        : 'completed'
+                    }`}
+                  >
                     {task.status}
                   </span>
 
-                  <button
-                    type="button"
-                    className={`employee-task-action-button ${task.status === 'Completed' ? 'is-completed' : ''}`}
-                    onClick={() => updateTaskStatus(task)}
-                    disabled={task.status === 'Completed' || updatingTaskId !== null}
-                  >
-                    {task.status === 'Pending' && <Play size={14} />}
-                    {task.status === 'In Progress' && <Check size={15} />}
-                    {task.status === 'Completed' && <CheckCircle size={15} />}
-
-                    {updatingTaskId === task.id
-                      ? 'Updating...'
-                      : getNextAction(task.status)}
-
-                    {task.status !== 'Completed' && updatingTaskId !== task.id && (
-                      <ArrowRight size={14} />
-                    )}
-                  </button>
-
                 </div>
+              ))
+            ) : (
+              <div className="employee-tasks-empty">
+                <ClipboardList size={32} />
+                <h3>No Assigned Tasks</h3>
+                <p>
+                  You do not have any tasks assigned yet.
+                </p>
+              </div>
+            )}
 
-              </article>
-            ))
-          ) : (
-            <div className="employee-tasks-empty">
-              <ClipboardList size={38} />
-              <h3>{tasks.length === 0 ? 'No Assigned Tasks' : 'No Tasks Found'}</h3>
-              <p>
-                {tasks.length === 0
-                  ? 'You do not have any tasks assigned yet.'
-                  : 'Try changing your search or status filter.'}
-              </p>
-            </div>
-          )}
+          </div>
 
         </div>
+
+        {/* Attendance */}
+
+        <div className="employee-panel employee-attendance-summary">
+
+          <div className="employee-panel-header">
+            <div>
+              <h3>Attendance</h3>
+              <p>Your attendance information</p>
+            </div>
+
+            <CalendarCheck size={21} />
+          </div>
+
+          <div className="employee-attendance-status">
+            <span className="employee-attendance-indicator" />
+            <strong>Attendance Data</strong>
+            <span>Not connected</span>
+          </div>
+
+          <div className="employee-attendance-times">
+            <div>
+              <span>Check-in Time</span>
+              <strong>Not available</strong>
+            </div>
+
+            <div>
+              <span>Check-out Time</span>
+              <strong>Not available</strong>
+            </div>
+
+            <div>
+              <span>Working Hours</span>
+              <strong>Not available</strong>
+            </div>
+          </div>
+
+          <p className="employee-attendance-note">
+            Attendance will display here once connected to your
+            Firebase attendance records.
+          </p>
+
+        </div>
+
+        {/* Task Categories */}
+
+        <div className="employee-panel employee-assigned-orders">
+
+          <div className="employee-panel-header">
+            <div>
+              <h3>My Work Categories</h3>
+              <p>Tasks grouped by responsibility</p>
+            </div>
+
+            <Package size={21} />
+          </div>
+
+          <div className="employee-order-summary">
+
+            {isLoading ? (
+              <p>Loading categories...</p>
+            ) : categories.length > 0 ? (
+              categories.slice(0, 4).map(([category, count]) => (
+                <div key={category}>
+                  <ClipboardList size={20} />
+                  <span>{category}</span>
+                  <strong>{count}</strong>
+                </div>
+              ))
+            ) : (
+              <p>No task categories available.</p>
+            )}
+
+          </div>
+
+        </div>
+
+        {/* Performance */}
+
+        <div className="employee-panel employee-performance-panel">
+
+          <div className="employee-panel-header">
+            <div>
+              <h3>My Performance</h3>
+              <p>Your task completion progress</p>
+            </div>
+
+            <TrendingUp size={21} />
+          </div>
+
+          <div
+            className="employee-performance-circle"
+            style={{
+              background: `conic-gradient(
+                #b58c39 0% ${stats.completionRate}%,
+                #eeeeee ${stats.completionRate}% 100%
+              )`,
+            }}
+          >
+            <div>
+              <strong>
+                {isLoading ? '...' : `${stats.completionRate}%`}
+              </strong>
+              <span>Completed</span>
+            </div>
+          </div>
+
+          <div className="employee-performance-details">
+
+            <div>
+              <span className="performance-dot gold-dot" />
+              Completed Tasks
+              <strong>{isLoading ? '...' : stats.completed}</strong>
+            </div>
+
+            <div>
+              <span className="performance-dot gray-dot" />
+              Remaining Tasks
+              <strong>{isLoading ? '...' : stats.remaining}</strong>
+            </div>
+
+          </div>
+
+        </div>
+
+        {/* Task Summary */}
+
+        <div className="employee-panel employee-recent-activities">
+
+          <div className="employee-panel-header">
+            <div>
+              <h3>Work Summary</h3>
+              <p>Your current task progress</p>
+            </div>
+
+            <Activity size={21} />
+          </div>
+
+          <div className="employee-activity-list">
+
+            <div className="employee-activity-item">
+              <div className="employee-activity-icon">
+                <ClipboardList size={17} />
+              </div>
+
+              <div>
+                <strong>Total assigned tasks</strong>
+                <span>
+                  {isLoading ? 'Loading...' : `${stats.total} tasks assigned`}
+                </span>
+              </div>
+            </div>
+
+            <div className="employee-activity-item">
+              <div className="employee-activity-icon">
+                <Clock size={17} />
+              </div>
+
+              <div>
+                <strong>Tasks awaiting work</strong>
+                <span>
+                  {isLoading ? 'Loading...' : `${stats.pending} pending tasks`}
+                </span>
+              </div>
+            </div>
+
+            <div className="employee-activity-item">
+              <div className="employee-activity-icon">
+                <CheckCircle size={17} />
+              </div>
+
+              <div>
+                <strong>Successfully completed</strong>
+                <span>
+                  {isLoading
+                    ? 'Loading...'
+                    : `${stats.completed} completed tasks`}
+                </span>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
       </div>
 
     </section>
   )
 }
 
-export default MyTasks
+export default EmployeeOverview

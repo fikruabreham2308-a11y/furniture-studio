@@ -2,8 +2,6 @@
 import {
   LayoutDashboard,
   ClipboardList,
-  ShoppingBag,
-  Users,
   Package,
   CalendarCheck,
   ChartNoAxesCombined,
@@ -33,8 +31,6 @@ const menuItems: {
 }[] = [
   { label: 'Overview', icon: LayoutDashboard },
   { label: 'My Tasks', icon: ClipboardList },
-  { label: 'Order Management', icon: ShoppingBag },
-  { label: 'Customer Management', icon: Users },
   { label: 'Product Management', icon: Package },
   { label: 'Attendance', icon: CalendarCheck },
   { label: 'Reports', icon: ChartNoAxesCombined },

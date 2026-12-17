@@ -1,5 +1,17 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import {
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
+} from 'firebase/auth'
+import {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  serverTimestamp,
+} from 'firebase/firestore'
 import {
   User,
   Shield,
@@ -20,6 +32,9 @@ import {
   KeyRound,
   Settings as SettingsIcon,
 } from 'lucide-react'
+
+import { db } from '../../../config/firebase'
+import { useAuth } from '../../../context/AuthContext'
 import './EmployeeSettings.css'
 
 type SettingsTab =
@@ -29,36 +44,135 @@ type SettingsTab =
   | 'Appearance'
   | 'Privacy'
 
+const defaultNotifications = {
+  email: true,
+  dashboard: true,
+  orderUpdates: true,
+  taskAssignments: true,
+  attendanceReminders: false,
+  announcements: true,
+}
+
+const defaultPrivacy = {
+  showEmail: false,
+  showPhone: false,
+  activityStatus: true,
+}
+
 function EmployeeSettings() {
+  const { firebaseUser, profile, loading, refreshProfile } = useAuth()
+
   const [activeTab, setActiveTab] = useState<SettingsTab>('Account')
 
   const [account, setAccount] = useState({
-    fullName: 'Abebe Kebede',
-    email: 'abebe.kebede@furniturestudio.com',
-    phone: '+251 911 234 567',
+    fullName: '',
+    email: '',
+    phone: '',
     language: 'English',
     timezone: 'Africa/Addis_Ababa',
   })
 
-  const [notifications, setNotifications] = useState({
-    email: true,
-    dashboard: true,
-    orderUpdates: true,
-    taskAssignments: true,
-    attendanceReminders: false,
-    announcements: true,
-  })
+  const [notifications, setNotifications] = useState(defaultNotifications)
 
   const [appearance, setAppearance] = useState('Light')
 
-  const [privacy, setPrivacy] = useState({
-    showEmail: false,
-    showPhone: false,
-    activityStatus: true,
-  })
+  const [privacy, setPrivacy] = useState(defaultPrivacy)
 
   const [showPassword, setShowPassword] = useState(false)
+  const [currentPassword, setCurrentPassword] = useState('')
+
   const [message, setMessage] = useState('')
+  const [settingsLoading, setSettingsLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+
+  // Load the actual employee profile.
+  useEffect(() => {
+    if (loading) return
+
+    if (!firebaseUser) {
+      setSettingsLoading(false)
+      return
+    }
+
+    const employeeProfile = profile as
+      | {
+          fullName?: string
+          email?: string
+          phone?: string
+        }
+      | null
+
+    setAccount(prev => ({
+      ...prev,
+      fullName: employeeProfile?.fullName ?? '',
+      email: firebaseUser.email ?? employeeProfile?.email ?? '',
+      phone: employeeProfile?.phone ?? '',
+    }))
+  }, [firebaseUser, profile, loading])
+
+  // Load saved preferences from Firestore.
+  useEffect(() => {
+    let cancelled = false
+
+    const loadSettings = async () => {
+      if (loading) return
+
+      if (!firebaseUser) {
+        setSettingsLoading(false)
+        return
+      }
+
+      try {
+        setSettingsLoading(true)
+
+        const settingsRef = doc(
+          db,
+          'userSettings',
+          firebaseUser.uid
+        )
+
+        const settingsSnapshot = await getDoc(settingsRef)
+
+        if (!cancelled && settingsSnapshot.exists()) {
+          const data = settingsSnapshot.data()
+
+          setAccount(prev => ({
+            ...prev,
+            language: data.language ?? 'English',
+            timezone: data.timezone ?? 'Africa/Addis_Ababa',
+          }))
+
+          setNotifications({
+            ...defaultNotifications,
+            ...(data.notifications ?? {}),
+          })
+
+          setAppearance(data.appearance ?? 'Light')
+
+          setPrivacy({
+            ...defaultPrivacy,
+            ...(data.privacy ?? {}),
+          })
+        }
+      } catch (error) {
+        console.error('Error loading employee settings:', error)
+
+        if (!cancelled) {
+          setMessage('Unable to load saved settings.')
+        }
+      } finally {
+        if (!cancelled) {
+          setSettingsLoading(false)
+        }
+      }
+    }
+
+    loadSettings()
+
+    return () => {
+      cancelled = true
+    }
+  }, [firebaseUser, loading])
 
   const tabs: {
     label: SettingsTab
@@ -71,19 +185,172 @@ function EmployeeSettings() {
     { label: 'Privacy', icon: Lock },
   ]
 
-  const handleSave = () => {
-    setMessage('Your settings have been saved successfully.')
-    setTimeout(() => setMessage(''), 3000)
+  // Save account information and preferences.
+  const handleSave = async () => {
+    if (!firebaseUser) {
+      alert('Please sign in to save your settings.')
+      return
+    }
+
+    if (!account.fullName.trim()) {
+      alert('Full name is required.')
+      return
+    }
+
+    if (saving || settingsLoading) return
+
+    try {
+      setSaving(true)
+      setMessage('')
+
+      const userRef = doc(db, 'users', firebaseUser.uid)
+
+      const employeeProfile = profile as
+        | {
+            fullName?: string
+            phone?: string
+          }
+        | null
+
+      const profileChanged =
+        account.fullName.trim() !== (employeeProfile?.fullName ?? '') ||
+        account.phone.trim() !== (employeeProfile?.phone ?? '')
+
+      // Update the employee's profile only when necessary.
+      if (profileChanged) {
+        await updateDoc(userRef, {
+          fullName: account.fullName.trim(),
+          phone: account.phone.trim(),
+          updatedAt: serverTimestamp(),
+        })
+
+        await refreshProfile()
+      }
+
+      // Save employee preferences separately.
+      const settingsRef = doc(
+        db,
+        'userSettings',
+        firebaseUser.uid
+      )
+
+      const settingsSnapshot = await getDoc(settingsRef)
+
+      const preferences = {
+        language: account.language,
+        timezone: account.timezone,
+        appearance,
+        notifications,
+        privacy,
+        updatedAt: serverTimestamp(),
+      }
+
+      if (settingsSnapshot.exists()) {
+        await updateDoc(settingsRef, preferences)
+      } else {
+        await setDoc(settingsRef, {
+          uid: firebaseUser.uid,
+          ...preferences,
+          createdAt: serverTimestamp(),
+        })
+      }
+
+      setMessage('Your settings have been saved successfully.')
+
+      window.setTimeout(() => {
+        setMessage('')
+      }, 4000)
+    } catch (error) {
+      console.error('Error saving employee settings:', error)
+
+      alert(
+        'Unable to save your settings. Please check your internet connection and Firestore rules.'
+      )
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const updateNotification = (key: keyof typeof notifications) => {
+  // Change the Firebase Authentication password.
+  const handleChangePassword = async () => {
+    if (!firebaseUser || !firebaseUser.email) {
+      alert('Your account email could not be found.')
+      return
+    }
+
+    if (!firebaseUser.providerData.some(
+      provider => provider.providerId === 'password'
+    )) {
+      alert(
+        'This account does not use email and password authentication. Password changes are not available here.'
+      )
+      return
+    }
+
+    if (!currentPassword.trim()) {
+      alert('Please enter your current password.')
+      return
+    }
+
+    const newPassword = window.prompt(
+      'Enter your new password (at least 6 characters):'
+    )
+
+    if (newPassword === null) return
+
+    if (newPassword.length < 6) {
+      alert('Your new password must contain at least 6 characters.')
+      return
+    }
+
+    const confirmPassword = window.prompt(
+      'Confirm your new password:'
+    )
+
+    if (confirmPassword === null) return
+
+    if (newPassword !== confirmPassword) {
+      alert('The passwords do not match.')
+      return
+    }
+
+    try {
+      const credential = EmailAuthProvider.credential(
+        firebaseUser.email,
+        currentPassword
+      )
+
+      await reauthenticateWithCredential(
+        firebaseUser,
+        credential
+      )
+
+      await updatePassword(firebaseUser, newPassword)
+
+      setCurrentPassword('')
+
+      alert('Your password has been changed successfully.')
+    } catch (error) {
+      console.error('Password change error:', error)
+
+      alert(
+        'Password update failed. Please check your current password and try again.'
+      )
+    }
+  }
+
+  const updateNotification = (
+    key: keyof typeof notifications
+  ) => {
     setNotifications(prev => ({
       ...prev,
       [key]: !prev[key],
     }))
   }
 
-  const updatePrivacy = (key: keyof typeof privacy) => {
+  const updatePrivacy = (
+    key: keyof typeof privacy
+  ) => {
     setPrivacy(prev => ({
       ...prev,
       [key]: !prev[key],
@@ -120,10 +387,8 @@ function EmployeeSettings() {
             <input
               type="email"
               value={account.email}
-              onChange={e => setAccount({
-                ...account,
-                email: e.target.value,
-              })}
+              readOnly
+              title="Your email address cannot be changed here."
             />
           </div>
         </div>
@@ -204,6 +469,8 @@ function EmployeeSettings() {
           <input
             type={showPassword ? 'text' : 'password'}
             placeholder="Enter current password"
+            value={currentPassword}
+            onChange={e => setCurrentPassword(e.target.value)}
           />
           <button
             type="button"
@@ -226,7 +493,7 @@ function EmployeeSettings() {
 
         <button
           type="button"
-          onClick={() => alert('Password update will be connected to Firebase Authentication later.')}
+          onClick={handleChangePassword}
         >
           Change Password
         </button>
@@ -362,8 +629,9 @@ function EmployeeSettings() {
       <div className="employee-settings-appearance-note">
         <Monitor size={18} />
         <p>
-          Your appearance preference is currently stored in this page's local
-          state. We will connect it to the dashboard theme later.
+          Your appearance preference is saved to your Firebase account.
+          Dashboard-wide theme application requires integration with the
+          dashboard theme system.
         </p>
       </div>
     </div>
@@ -496,16 +764,21 @@ function EmployeeSettings() {
           <div className="employee-settings-footer">
             <div>
               <AlertCircle size={16} />
-              <span>Remember to save your changes.</span>
+              <span>
+                {settingsLoading
+                  ? 'Loading your saved settings...'
+                  : 'Remember to save your changes.'}
+              </span>
             </div>
 
             <button
               type="button"
               className="employee-settings-save-btn"
               onClick={handleSave}
+              disabled={saving || settingsLoading || loading}
             >
               <Save size={17} />
-              Save Changes
+              {saving ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
         </div>

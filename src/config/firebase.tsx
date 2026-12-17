@@ -37,11 +37,4 @@ export const db = getFirestore(app)
 
 export const storage = getStorage(app)
 
-// Firebase Cloud Functions
-export const functions = getFunctions(app, 'us-central1')
-
-// =====================================
-// EXPORT FIREBASE APP
-// =====================================
-
-export default app
+export const functions = getFunctions(app)

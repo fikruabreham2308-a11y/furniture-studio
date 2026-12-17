@@ -24,13 +24,13 @@ import { auth, db } from '../config/firebase'
 // =====================================
 // USER PROFILE TYPE
 // =====================================
-
 export interface UserProfile {
   uid: string
   fullName: string
   email: string
   role: string
   status: string
+  phone?: string
   createdAt?: unknown
   updatedAt?: unknown
 }

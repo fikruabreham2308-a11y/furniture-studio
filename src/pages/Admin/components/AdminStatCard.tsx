@@ -1,6 +1,10 @@
 
 import type { LucideIcon } from 'lucide-react'
-import { TrendingDown, TrendingUp, Minus } from 'lucide-react'
+import {
+  TrendingDown,
+  TrendingUp,
+  Minus,
+} from 'lucide-react'
 
 interface AdminStatCardProps {
   title: string

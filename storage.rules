@@ -1,0 +1,90 @@
+
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // =====================================
+    // HELPER FUNCTIONS
+    // =====================================
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userExists() {
+      return firestore.exists(
+        /databases/(default)/documents/users/$(request.auth.uid)
+      );
+    }
+
+    function userDocument() {
+      return firestore.get(
+        /databases/(default)/documents/users/$(request.auth.uid)
+      );
+    }
+
+    function isActiveCustomer() {
+      return signedIn()
+        && userExists()
+        && userDocument().data.role == 'customer'
+        && userDocument().data.status == 'active';
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && userExists()
+        && userDocument().data.status == 'active'
+        && userDocument().data.role in ['admin', 'superAdmin'];
+    }
+
+    function validReceipt() {
+      return resource.size > 0
+        && resource.size <= 5 * 1024 * 1024
+        && resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    // =====================================
+    // PAYMENT RECEIPTS
+    // =====================================
+
+    match /payment-evidence/{customerId}/{orderId}/{fileName} {
+
+      // Customers can read their own receipts.
+      // Admins can read all receipts.
+      allow read: if signedIn()
+        && (
+          request.auth.uid == customerId
+          || isAdmin()
+        );
+
+      // Customers can upload their own receipts.
+      allow create: if isActiveCustomer()
+        && request.auth.uid == customerId
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches(
+          'image/(jpeg|png|webp)'
+        )
+        && request.resource.metadata.customerId == customerId
+        && request.resource.metadata.orderId == orderId;
+
+      // Customers can delete their own uploaded receipts
+      // when checkout fails.
+      allow delete: if signedIn()
+        && request.auth.uid == customerId
+        && validReceipt();
+
+      // Existing receipts cannot be overwritten.
+      allow update: if false;
+    }
+
+    // =====================================
+    // DEFAULT DENY
+    // =====================================
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

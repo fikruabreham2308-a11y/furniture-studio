@@ -1,5 +1,6 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import {
   TrendingUp,
   ShoppingBag,
@@ -16,6 +17,12 @@ import {
   XCircle,
 } from 'lucide-react'
 
+import {
+  collection,
+  onSnapshot,
+} from 'firebase/firestore'
+
+import { db } from '../../../config/firebase'
 import './AnalyticsReports.css'
 
 type Period = 'Daily' | 'Weekly' | 'Monthly' | 'Yearly'
@@ -30,76 +37,263 @@ type Tab =
   | 'Reports Management'
   | 'Export Reports'
 
-const reportData: Record<Period, { label: string; revenue: number; orders: number }[]> = {
-  Daily: [
-    { label: 'Morning', revenue: 8500, orders: 12 },
-    { label: 'Afternoon', revenue: 12500, orders: 18 },
-    { label: 'Evening', revenue: 18000, orders: 25 },
-  ],
-  Weekly: [
-    { label: 'Mon', revenue: 12500, orders: 18 },
-    { label: 'Tue', revenue: 18000, orders: 24 },
-    { label: 'Wed', revenue: 14500, orders: 20 },
-    { label: 'Thu', revenue: 23000, orders: 31 },
-    { label: 'Fri', revenue: 19500, orders: 27 },
-    { label: 'Sat', revenue: 28000, orders: 38 },
-    { label: 'Sun', revenue: 32000, orders: 44 },
-  ],
-  Monthly: [
-    { label: 'Week 1', revenue: 85000, orders: 120 },
-    { label: 'Week 2', revenue: 105000, orders: 145 },
-    { label: 'Week 3', revenue: 92000, orders: 130 },
-    { label: 'Week 4', revenue: 128000, orders: 180 },
-  ],
-  Yearly: [
-    { label: 'Jan', revenue: 180000, orders: 240 },
-    { label: 'Feb', revenue: 210000, orders: 280 },
-    { label: 'Mar', revenue: 195000, orders: 265 },
-    { label: 'Apr', revenue: 240000, orders: 320 },
-    { label: 'May', revenue: 265000, orders: 350 },
-    { label: 'Jun', revenue: 310000, orders: 410 },
-  ],
+type FirestoreRecord = Record<string, any>
+
+type ChartItem = {
+  label: string
+  revenue: number
+  orders: number
 }
 
-const topProducts = [
-  { name: 'Modern Luxury Sofa', category: 'Living Room', sales: 85, revenue: 3825000, stock: 12 },
-  { name: 'Wooden Dining Table', category: 'Dining Room', sales: 64, revenue: 1792000, stock: 8 },
-  { name: 'King Size Bed', category: 'Bedroom', sales: 48, revenue: 2496000, stock: 5 },
-  { name: 'Classic Office Chair', category: 'Office', sales: 42, revenue: 525000, stock: 22 },
-]
+type ProductReport = {
+  name: string
+  category: string
+  sales: number
+  revenue: number
+  stock: number
+}
 
-const topSellers = [
-  { name: 'Modern Living', orders: 85, revenue: 3825000, rating: 4.9 },
-  { name: 'WoodCraft Store', orders: 64, revenue: 1792000, rating: 4.7 },
-  { name: 'Elegant Furniture', orders: 48, revenue: 2496000, rating: 4.8 },
-  { name: 'Home Comfort', orders: 37, revenue: 950000, rating: 4.5 },
-]
+type SellerReport = {
+  name: string
+  orders: number
+  revenue: number
+  rating: number | string
+}
 
-const customerData = [
-  { name: 'Abebe Kebede', orders: 12, spending: 85000, type: 'Returning' },
-  { name: 'Sara Ahmed', orders: 8, spending: 62000, type: 'Returning' },
-  { name: 'Daniel Bekele', orders: 1, spending: 12500, type: 'New' },
-  { name: 'Hana Getachew', orders: 6, spending: 48000, type: 'Returning' },
-  { name: 'Meron Tesfaye', orders: 1, spending: 9500, type: 'New' },
-]
+type CustomerReport = {
+  name: string
+  orders: number
+  spending: number
+  type: string
+}
 
-const orderData = [
-  { status: 'Delivered', count: 720 },
-  { status: 'Processing', count: 145 },
-  { status: 'Pending', count: 85 },
-  { status: 'Shipped', count: 74 },
-  { status: 'Cancelled', count: 40 },
-]
+type OrderStatusReport = {
+  status: string
+  count: number
+}
 
-const categories = [
-  { name: 'Living Room', sales: 420, revenue: 4250000 },
-  { name: 'Bedroom', sales: 280, revenue: 3100000 },
-  { name: 'Dining Room', sales: 195, revenue: 1850000 },
-  { name: 'Office', sales: 129, revenue: 950000 },
-]
+type CategoryReport = {
+  name: string
+  sales: number
+  revenue: number
+}
 
 const money = (amount: number) =>
-  `ETB ${amount.toLocaleString('en-US')}`
+  `ETB ${amount.toLocaleString('en-US', {
+    maximumFractionDigits: 2,
+  })}`
+
+const toNumber = (value: unknown): number => {
+  const number = Number(value)
+  return Number.isFinite(number) ? number : 0
+}
+
+const getText = (value: unknown, fallback = ''): string => {
+  return typeof value === 'string' && value.trim()
+    ? value.trim()
+    : fallback
+}
+
+const getOrderDate = (order: FirestoreRecord): Date | null => {
+  const value =
+    order.createdAt ??
+    order.date ??
+    order.updatedAt
+
+  if (!value) return null
+
+  if (value instanceof Date) return value
+
+  if (typeof value?.toDate === 'function') {
+    const date = value.toDate()
+    return date instanceof Date && !Number.isNaN(date.getTime())
+      ? date
+      : null
+  }
+
+  if (typeof value === 'number') {
+    const date = new Date(value)
+    return Number.isNaN(date.getTime()) ? null : date
+  }
+
+  if (typeof value === 'string') {
+    const date = new Date(value)
+    return Number.isNaN(date.getTime()) ? null : date
+  }
+
+  return null
+}
+
+const getOrderItems = (order: FirestoreRecord): FirestoreRecord[] => {
+  return Array.isArray(order.items)
+    ? order.items.filter(
+        (item: unknown): item is FirestoreRecord =>
+          typeof item === 'object' && item !== null,
+      )
+    : []
+}
+
+const getItemQuantity = (item: FirestoreRecord): number => {
+  return Math.max(0, toNumber(item.quantity ?? item.qty))
+}
+
+const getItemRevenue = (item: FirestoreRecord): number => {
+  const itemTotal = toNumber(
+    item.itemTotal ??
+    item.total ??
+    item.subtotal,
+  )
+
+  if (itemTotal > 0) return itemTotal
+
+  return (
+    toNumber(item.price ?? item.unitPrice) *
+    getItemQuantity(item)
+  )
+}
+
+const getOrderRevenue = (order: FirestoreRecord): number => {
+  const subtotal = toNumber(order.subtotal)
+
+  if (subtotal > 0) return subtotal
+
+  return getOrderItems(order).reduce(
+    (sum, item) => sum + getItemRevenue(item),
+    0,
+  )
+}
+
+const getOrderStatus = (order: FirestoreRecord): string => {
+  return getText(order.status, 'Unknown')
+}
+
+const getSellerId = (item: FirestoreRecord): string => {
+  return getText(item.sellerId)
+}
+
+const getSellerName = (
+  item: FirestoreRecord,
+  sellerMap: Map<string, string>,
+): string => {
+  const sellerId = getSellerId(item)
+
+  return (
+    getText(item.sellerName) ||
+    getText(item.seller) ||
+    sellerMap.get(sellerId) ||
+    sellerId ||
+    'Unknown Seller'
+  )
+}
+
+const getCustomerName = (order: FirestoreRecord): string => {
+  return (
+    getText(order.customerName) ||
+    getText(order.customer?.fullName) ||
+    getText(order.customer?.name) ||
+    'Unknown Customer'
+  )
+}
+
+const getCategory = (item: FirestoreRecord): string => {
+  return getText(item.category, 'Uncategorized')
+}
+
+const isExternalSellerItem = (item: FirestoreRecord): boolean => {
+  const sellerId = getSellerId(item)
+  const ownershipStatus = getText(item.ownershipStatus).toLowerCase()
+
+  if (!sellerId) return false
+
+  if (
+    ownershipStatus === 'pending_review' ||
+    ownershipStatus === 'platform'
+  ) {
+    return false
+  }
+
+  return true
+}
+
+const isCurrentPeriod = (
+  date: Date,
+  period: Period,
+): boolean => {
+  const now = new Date()
+
+  if (period === 'Daily') {
+    return date.toDateString() === now.toDateString()
+  }
+
+  if (period === 'Weekly') {
+    const start = new Date(now)
+    const day = start.getDay()
+    const difference = day === 0 ? 6 : day - 1
+
+    start.setDate(now.getDate() - difference)
+    start.setHours(0, 0, 0, 0)
+
+    const end = new Date(start)
+    end.setDate(start.getDate() + 7)
+
+    return date >= start && date < end
+  }
+
+  if (period === 'Monthly') {
+    return (
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth()
+    )
+  }
+
+  return date.getFullYear() === now.getFullYear()
+}
+
+const getChartLabel = (
+  date: Date,
+  period: Period,
+): string => {
+  if (period === 'Daily') {
+    const hour = date.getHours()
+
+    if (hour < 12) return 'Morning'
+    if (hour < 17) return 'Afternoon'
+    return 'Evening'
+  }
+
+  if (period === 'Weekly') {
+    return date.toLocaleDateString('en-US', {
+      weekday: 'short',
+    })
+  }
+
+  if (period === 'Monthly') {
+    return `Week ${Math.ceil(date.getDate() / 7)}`
+  }
+
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+  })
+}
+
+const getChartLabels = (period: Period): string[] => {
+  if (period === 'Daily') {
+    return ['Morning', 'Afternoon', 'Evening']
+  }
+
+  if (period === 'Weekly') {
+    return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+  }
+
+  if (period === 'Monthly') {
+    return ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5']
+  }
+
+  return [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ]
+}
 
 export default function AnalyticsReports() {
   const [activeTab, setActiveTab] = useState<Tab>('Overview')
@@ -108,16 +302,191 @@ export default function AnalyticsReports() {
   const [reportType, setReportType] = useState('Sales Report')
   const [search, setSearch] = useState('')
 
+  const [orders, setOrders] = useState<FirestoreRecord[]>([])
+  const [products, setProducts] = useState<FirestoreRecord[]>([])
+  const [users, setUsers] = useState<FirestoreRecord[]>([])
+
+  const [loading, setLoading] = useState(true)
+  const [firebaseError, setFirebaseError] = useState('')
+
+  // Load live Firestore data.
+  useEffect(() => {
+    let ordersLoaded = false
+    let productsLoaded = false
+    let usersLoaded = false
+
+    const updateLoading = () => {
+      if (ordersLoaded && productsLoaded && usersLoaded) {
+        setLoading(false)
+      }
+    }
+
+    const handleError = (error: Error) => {
+      console.error('Analytics Firebase error:', error)
+      setFirebaseError(error.message)
+      setLoading(false)
+    }
+
+    const unsubscribeOrders = onSnapshot(
+      collection(db, 'orders'),
+      (snapshot) => {
+        setOrders(
+          snapshot.docs.map((document) => ({
+            id: document.id,
+            ...document.data(),
+          })),
+        )
+
+        ordersLoaded = true
+        updateLoading()
+      },
+      handleError,
+    )
+
+    const unsubscribeProducts = onSnapshot(
+      collection(db, 'products'),
+      (snapshot) => {
+        setProducts(
+          snapshot.docs.map((document) => ({
+            id: document.id,
+            ...document.data(),
+          })),
+        )
+
+        productsLoaded = true
+        updateLoading()
+      },
+      handleError,
+    )
+
+    const unsubscribeUsers = onSnapshot(
+      collection(db, 'users'),
+      (snapshot) => {
+        setUsers(
+          snapshot.docs.map((document) => ({
+            id: document.id,
+            ...document.data(),
+          })),
+        )
+
+        usersLoaded = true
+        updateLoading()
+      },
+      handleError,
+    )
+
+    return () => {
+      unsubscribeOrders()
+      unsubscribeProducts()
+      unsubscribeUsers()
+    }
+  }, [])
+
+  const sellerMap = useMemo(() => {
+    const map = new Map<string, string>()
+
+    users.forEach((user) => {
+      const role = getText(user.role).toLowerCase()
+
+      if (role === 'seller') {
+        const id = getText(user.uid, user.id)
+        const name =
+          getText(user.fullName) ||
+          getText(user.name) ||
+          getText(user.businessName) ||
+          'Unknown Seller'
+
+        if (id) map.set(id, name)
+      }
+    })
+
+    return map
+  }, [users])
+
+  const customerUsers = useMemo(
+    () =>
+      users.filter(
+        (user) =>
+          getText(user.role).toLowerCase() === 'customer',
+      ),
+    [users],
+  )
+
+  const sellerUsers = useMemo(
+    () =>
+      users.filter(
+        (user) =>
+          getText(user.role).toLowerCase() === 'seller' &&
+          getText(user.status).toLowerCase() === 'active',
+      ),
+    [users],
+  )
+
+  // Calculate sales chart from real orders.
+  const reportData = useMemo(() => {
+    const result: Record<Period, ChartItem[]> = {
+      Daily: [],
+      Weekly: [],
+      Monthly: [],
+      Yearly: [],
+    }
+
+    const periods: Period[] = [
+      'Daily',
+      'Weekly',
+      'Monthly',
+      'Yearly',
+    ]
+
+    periods.forEach((selectedPeriod) => {
+      const labels = getChartLabels(selectedPeriod)
+
+      result[selectedPeriod] = labels.map((label) => ({
+        label,
+        revenue: 0,
+        orders: 0,
+      }))
+
+      orders.forEach((order) => {
+        const date = getOrderDate(order)
+
+        if (!date || !isCurrentPeriod(date, selectedPeriod)) {
+          return
+        }
+
+        const label = getChartLabel(date, selectedPeriod)
+        const target = result[selectedPeriod].find(
+          (item) => item.label === label,
+        )
+
+        if (target) {
+          target.revenue += getOrderRevenue(order)
+          target.orders += 1
+        }
+      })
+    })
+
+    return result
+  }, [orders])
+
   const chartData = reportData[period]
 
   const totalRevenue = useMemo(
-    () => chartData.reduce((sum, item) => sum + item.revenue, 0),
+    () =>
+      chartData.reduce(
+        (sum, item) => sum + item.revenue,
+        0,
+      ),
     [chartData],
   )
 
-  const totalOrders = chartData.reduce(
-    (sum, item) => sum + item.orders,
-    0,
+  const totalOrders = useMemo(
+    () =>
+      chartData.reduce(
+        (sum, item) => sum + item.orders,
+        0,
+      ),
+    [chartData],
   )
 
   const maximum = Math.max(
@@ -125,10 +494,185 @@ export default function AnalyticsReports() {
     1,
   )
 
-  const totalOrderCount = orderData.reduce(
-    (sum, item) => sum + item.count,
-    0,
-  )
+  // Calculate product sales from order items.
+  const topProducts = useMemo<ProductReport[]>(() => {
+    const productMap = new Map<string, ProductReport>()
+
+    products.forEach((product) => {
+      const id = getText(product.id)
+
+      productMap.set(id, {
+        name: getText(product.name, 'Unnamed Product'),
+        category: getText(product.category, 'Uncategorized'),
+        sales: 0,
+        revenue: 0,
+        stock: toNumber(product.stock ?? product.quantity),
+      })
+    })
+
+    orders.forEach((order) => {
+      getOrderItems(order).forEach((item) => {
+        const productId = getText(
+          item.productId ?? item.id,
+        )
+
+        const name = getText(
+          item.name ?? item.productName,
+          'Unnamed Product',
+        )
+
+        const key = productId || name
+
+        const existing = productMap.get(key) || {
+          name,
+          category: getCategory(item),
+          sales: 0,
+          revenue: 0,
+          stock: 0,
+        }
+
+        existing.sales += getItemQuantity(item)
+        existing.revenue += getItemRevenue(item)
+
+        productMap.set(key, existing)
+      })
+    })
+
+    return Array.from(productMap.values())
+      .filter((item) => item.sales > 0)
+      .sort((a, b) => b.revenue - a.revenue)
+  }, [orders, products])
+
+  // Calculate seller performance using external seller items only.
+  const topSellers = useMemo<SellerReport[]>(() => {
+    const sellerMapData = new Map<
+      string,
+      SellerReport & { orderIds: Set<string> }
+    >()
+
+    orders.forEach((order) => {
+      const orderId = getText(order.id)
+
+      getOrderItems(order).forEach((item) => {
+        if (!isExternalSellerItem(item)) return
+
+        const sellerId = getSellerId(item)
+        const sellerName = getSellerName(item, sellerMap)
+        const key = sellerId || sellerName
+
+        const existing = sellerMapData.get(key) || {
+          name: sellerName,
+          orders: 0,
+          revenue: 0,
+          rating: 0,
+          orderIds: new Set<string>(),
+        }
+
+        existing.revenue += getItemRevenue(item)
+
+        if (orderId) {
+          existing.orderIds.add(orderId)
+        }
+
+        sellerMapData.set(key, existing)
+      })
+    })
+
+    return Array.from(sellerMapData.values())
+      .map((seller) => ({
+        name: seller.name,
+        orders: seller.orderIds.size,
+        revenue: seller.revenue,
+        rating: seller.rating,
+      }))
+      .sort((a, b) => b.revenue - a.revenue)
+  }, [orders, sellerMap])
+
+  // Calculate customer purchases using main orders.
+  const customerData = useMemo<CustomerReport[]>(() => {
+    const customerMap = new Map<string, CustomerReport>()
+
+    orders.forEach((order) => {
+      const customerId = getText(
+        order.customerId ?? order.uid,
+      )
+
+      const name = getCustomerName(order)
+      const key = customerId || name
+
+      const existing = customerMap.get(key) || {
+        name,
+        orders: 0,
+        spending: 0,
+        type: 'New',
+      }
+
+      existing.orders += 1
+      existing.spending += getOrderRevenue(order)
+
+      customerMap.set(key, existing)
+    })
+
+    return Array.from(customerMap.values())
+      .map((customer) => ({
+        ...customer,
+        type: customer.orders > 1 ? 'Returning' : 'New',
+      }))
+      .sort((a, b) => b.spending - a.spending)
+  }, [orders])
+
+  // Calculate order status counts.
+  const orderData = useMemo<OrderStatusReport[]>(() => {
+    const statusMap = new Map<string, number>()
+
+    orders.forEach((order) => {
+      const status = getOrderStatus(order)
+
+      statusMap.set(
+        status,
+        (statusMap.get(status) || 0) + 1,
+      )
+    })
+
+    return Array.from(statusMap.entries())
+      .map(([status, count]) => ({ status, count }))
+      .sort((a, b) => b.count - a.count)
+  }, [orders])
+
+  const totalOrderCount = orders.length
+
+  const deliveredCount = orderData
+    .filter((item) => item.status.toLowerCase() === 'delivered')
+    .reduce((sum, item) => sum + item.count, 0)
+
+  const cancelledCount = orderData
+    .filter((item) => item.status.toLowerCase() === 'cancelled')
+    .reduce((sum, item) => sum + item.count, 0)
+
+  // Calculate category performance from real order items.
+  const categories = useMemo<CategoryReport[]>(() => {
+    const categoryMap = new Map<string, CategoryReport>()
+
+    orders.forEach((order) => {
+      getOrderItems(order).forEach((item) => {
+        const name = getCategory(item)
+
+        const existing = categoryMap.get(name) || {
+          name,
+          sales: 0,
+          revenue: 0,
+        }
+
+        existing.sales += getItemQuantity(item)
+        existing.revenue += getItemRevenue(item)
+
+        categoryMap.set(name, existing)
+      })
+    })
+
+    return Array.from(categoryMap.values())
+      .sort((a, b) => b.revenue - a.revenue)
+  }, [orders])
 
   const filteredProducts = topProducts.filter((product) =>
     `${product.name} ${product.category}`
@@ -225,8 +769,23 @@ export default function AnalyticsReports() {
   const exportOrders = () => {
     exportCSV(
       ['Order Status', 'Count'],
-      orderData.map((item) => [item.status, item.count]),
+      orderData.map((item) => [
+        item.status,
+        item.count,
+      ]),
       'furniture-studio-orders-report.csv',
+    )
+  }
+
+  const exportCategories = () => {
+    exportCSV(
+      ['Category', 'Units Sold', 'Revenue'],
+      categories.map((item) => [
+        item.name,
+        item.sales,
+        item.revenue,
+      ]),
+      'furniture-studio-category-report.csv',
     )
   }
 
@@ -236,15 +795,7 @@ export default function AnalyticsReports() {
     else if (reportType === 'Seller Report') exportSellers()
     else if (reportType === 'Customer Report') exportCustomers()
     else if (reportType === 'Order Report') exportOrders()
-    else exportCSV(
-      ['Category', 'Units Sold', 'Revenue'],
-      categories.map((item) => [
-        item.name,
-        item.sales,
-        item.revenue,
-      ]),
-      'furniture-studio-category-report.csv',
-    )
+    else exportCategories()
   }
 
   const tabs: { name: Tab; icon: typeof Wallet }[] = [
@@ -258,6 +809,19 @@ export default function AnalyticsReports() {
     { name: 'Export Reports', icon: Download },
   ]
 
+  if (loading) {
+    return (
+      <div className="admin-section-page analytics-page">
+        <div className="admin-page-intro">
+          <div>
+            <h2>Analytics & Reports</h2>
+            <p>Loading marketplace reports from Firebase...</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="admin-section-page analytics-page">
       <div className="admin-page-intro">
@@ -269,11 +833,21 @@ export default function AnalyticsReports() {
           </p>
         </div>
 
-        <button className="admin-primary-button" onClick={generateReport}>
+        <button
+          className="admin-primary-button"
+          onClick={generateReport}
+        >
           <Download size={17} />
           Export Report
         </button>
       </div>
+
+      {firebaseError && (
+        <div className="finance-notice">
+          Firebase report loading error: {firebaseError}
+          {' '}Check your Firestore permissions and collection access.
+        </div>
+      )}
 
       <div className="analytics-tabs">
         {tabs.map(({ name, icon: Icon }) => (
@@ -296,28 +870,28 @@ export default function AnalyticsReports() {
               <span><Wallet size={20} /></span>
               <p>Revenue ({period})</p>
               <h3>{money(totalRevenue)}</h3>
-              <small>Sample sales data</small>
+              <small>Calculated from Firebase orders</small>
             </div>
 
             <div className="admin-finance-card">
               <span><ShoppingBag size={20} /></span>
               <p>Orders ({period})</p>
               <h3>{totalOrders.toLocaleString()}</h3>
-              <small>Orders in selected sample period</small>
+              <small>Orders in selected period</small>
             </div>
 
             <div className="admin-finance-card">
               <span><Users size={20} /></span>
               <p>Registered Customers</p>
-              <h3>2,840</h3>
-              <small>Sample marketplace data</small>
+              <h3>{customerUsers.length.toLocaleString()}</h3>
+              <small>Customer accounts in Firebase</small>
             </div>
 
             <div className="admin-finance-card">
               <span><Store size={20} /></span>
               <p>Active Sellers</p>
-              <h3>48</h3>
-              <small>Sample marketplace data</small>
+              <h3>{sellerUsers.length.toLocaleString()}</h3>
+              <small>Active seller accounts in Firebase</small>
             </div>
           </div>
 
@@ -328,41 +902,50 @@ export default function AnalyticsReports() {
             maximum={maximum}
           />
 
-          <CategoryTable />
+          <CategoryTable categories={categories} />
         </>
       )}
 
       {/* SALES ANALYTICS */}
       {activeTab === 'Sales Analytics' && (
-        <>
-          <div className="admin-panel">
-            <div className="admin-panel-heading">
-              <div>
-                <h3>Sales Performance</h3>
-                <p>Revenue and order performance over time.</p>
-              </div>
-              <button className="admin-primary-button" onClick={exportSales}>
-                <Download size={16} /> Export
-              </button>
+        <div className="admin-panel">
+          <div className="admin-panel-heading">
+            <div>
+              <h3>Sales Performance</h3>
+              <p>Revenue and order performance over time.</p>
             </div>
+            <button
+              className="admin-primary-button"
+              onClick={exportSales}
+            >
+              <Download size={16} /> Export
+            </button>
+          </div>
 
-            <SalesChart
-              period={period}
-              setPeriod={setPeriod}
-              chartData={chartData}
-              maximum={maximum}
-            />
+          <SalesChart
+            period={period}
+            setPeriod={setPeriod}
+            chartData={chartData}
+            maximum={maximum}
+          />
 
-            <div className="analytics-summary-row">
-              <div><span>Total Revenue</span><strong>{money(totalRevenue)}</strong></div>
-              <div><span>Total Orders</span><strong>{totalOrders}</strong></div>
-              <div>
-                <span>Average Order Value</span>
-                <strong>{money(totalOrders ? totalRevenue / totalOrders : 0)}</strong>
-              </div>
+          <div className="analytics-summary-row">
+            <div>
+              <span>Total Revenue</span>
+              <strong>{money(totalRevenue)}</strong>
+            </div>
+            <div>
+              <span>Total Orders</span>
+              <strong>{totalOrders}</strong>
+            </div>
+            <div>
+              <span>Average Order Value</span>
+              <strong>
+                {money(totalOrders ? totalRevenue / totalOrders : 0)}
+              </strong>
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {/* PRODUCT ANALYTICS */}
@@ -373,15 +956,28 @@ export default function AnalyticsReports() {
               <h3>Product Performance</h3>
               <p>Analyze sales, revenue and remaining stock.</p>
             </div>
-            <button className="admin-primary-button" onClick={exportProducts}>
+            <button
+              className="admin-primary-button"
+              onClick={exportProducts}
+            >
               <Download size={16} /> Export
             </button>
           </div>
 
-          <SearchBar search={search} setSearch={setSearch} placeholder="Search products or categories..." />
+          <SearchBar
+            search={search}
+            setSearch={setSearch}
+            placeholder="Search products or categories..."
+          />
 
           <DataTable
-            headers={['Product', 'Category', 'Units Sold', 'Revenue', 'Remaining Stock']}
+            headers={[
+              'Product',
+              'Category',
+              'Units Sold',
+              'Revenue',
+              'Remaining Stock',
+            ]}
             empty={!filteredProducts.length}
           >
             {filteredProducts.map((product) => (
@@ -403,17 +999,29 @@ export default function AnalyticsReports() {
           <div className="admin-panel-heading">
             <div>
               <h3>Seller Performance</h3>
-              <p>Compare seller revenue, completed orders and ratings.</p>
+              <p>Compare seller revenue, orders and ratings.</p>
             </div>
-            <button className="admin-primary-button" onClick={exportSellers}>
+            <button
+              className="admin-primary-button"
+              onClick={exportSellers}
+            >
               <Download size={16} /> Export
             </button>
           </div>
 
-          <SearchBar search={search} setSearch={setSearch} placeholder="Search sellers..." />
+          <SearchBar
+            search={search}
+            setSearch={setSearch}
+            placeholder="Search sellers..."
+          />
 
           <DataTable
-            headers={['Seller', 'Completed Orders', 'Revenue', 'Rating']}
+            headers={[
+              'Seller',
+              'Orders',
+              'Revenue',
+              'Rating',
+            ]}
             empty={!filteredSellers.length}
           >
             {filteredSellers.map((seller) => (
@@ -421,7 +1029,9 @@ export default function AnalyticsReports() {
                 <td><strong>{seller.name}</strong></td>
                 <td>{seller.orders}</td>
                 <td>{money(seller.revenue)}</td>
-                <td>★ {seller.rating}</td>
+                <td>
+                  {seller.rating ? `★ ${seller.rating}` : 'Not available'}
+                </td>
               </tr>
             ))}
           </DataTable>
@@ -436,26 +1046,42 @@ export default function AnalyticsReports() {
               <h3>Customer Insights</h3>
               <p>Understand customer purchase behavior and spending.</p>
             </div>
-            <button className="admin-primary-button" onClick={exportCustomers}>
+            <button
+              className="admin-primary-button"
+              onClick={exportCustomers}
+            >
               <Download size={16} /> Export
             </button>
           </div>
 
-          <SearchBar search={search} setSearch={setSearch} placeholder="Search customers..." />
+          <SearchBar
+            search={search}
+            setSearch={setSearch}
+            placeholder="Search customers..."
+          />
 
           <div className="analytics-summary-row">
             <div>
-              <span>New Customers in Sample</span>
-              <strong>{customerData.filter((c) => c.type === 'New').length}</strong>
+              <span>New Customers</span>
+              <strong>
+                {customerData.filter((c) => c.type === 'New').length}
+              </strong>
             </div>
             <div>
-              <span>Returning Customers in Sample</span>
-              <strong>{customerData.filter((c) => c.type === 'Returning').length}</strong>
+              <span>Returning Customers</span>
+              <strong>
+                {customerData.filter((c) => c.type === 'Returning').length}
+              </strong>
             </div>
           </div>
 
           <DataTable
-            headers={['Customer', 'Orders', 'Total Spending', 'Customer Type']}
+            headers={[
+              'Customer',
+              'Orders',
+              'Total Spending',
+              'Customer Type',
+            ]}
             empty={!filteredCustomers.length}
           >
             {filteredCustomers.map((customer) => (
@@ -478,7 +1104,10 @@ export default function AnalyticsReports() {
               <h3>Order Performance</h3>
               <p>Monitor the distribution of marketplace orders.</p>
             </div>
-            <button className="admin-primary-button" onClick={exportOrders}>
+            <button
+              className="admin-primary-button"
+              onClick={exportOrders}
+            >
               <Download size={16} /> Export
             </button>
           </div>
@@ -486,17 +1115,25 @@ export default function AnalyticsReports() {
           <div className="analytics-order-grid">
             {orderData.map((item) => {
               const Icon =
-                item.status === 'Delivered' ? CheckCircle :
-                item.status === 'Cancelled' ? XCircle :
-                Clock
+                item.status.toLowerCase() === 'delivered'
+                  ? CheckCircle
+                  : item.status.toLowerCase() === 'cancelled'
+                    ? XCircle
+                    : Clock
 
               return (
-                <div className="analytics-order-card" key={item.status}>
+                <div
+                  className="analytics-order-card"
+                  key={item.status}
+                >
                   <Icon size={21} />
                   <span>{item.status}</span>
                   <strong>{item.count}</strong>
                   <small>
-                    {((item.count / totalOrderCount) * 100).toFixed(1)}% of sample orders
+                    {totalOrderCount
+                      ? ((item.count / totalOrderCount) * 100).toFixed(1)
+                      : '0.0'}
+                    % of orders
                   </small>
                 </div>
               )
@@ -504,9 +1141,26 @@ export default function AnalyticsReports() {
           </div>
 
           <div className="analytics-summary-row">
-            <div><span>Total Orders</span><strong>{totalOrderCount}</strong></div>
-            <div><span>Delivered Rate</span><strong>{((720 / totalOrderCount) * 100).toFixed(1)}%</strong></div>
-            <div><span>Cancellation Rate</span><strong>{((40 / totalOrderCount) * 100).toFixed(1)}%</strong></div>
+            <div>
+              <span>Total Orders</span>
+              <strong>{totalOrderCount}</strong>
+            </div>
+            <div>
+              <span>Delivered Rate</span>
+              <strong>
+                {totalOrderCount
+                  ? ((deliveredCount / totalOrderCount) * 100).toFixed(1)
+                  : '0.0'}%
+              </strong>
+            </div>
+            <div>
+              <span>Cancellation Rate</span>
+              <strong>
+                {totalOrderCount
+                  ? ((cancelledCount / totalOrderCount) * 100).toFixed(1)
+                  : '0.0'}%
+              </strong>
+            </div>
           </div>
         </div>
       )}
@@ -525,7 +1179,10 @@ export default function AnalyticsReports() {
           <div className="analytics-report-form">
             <label>
               Report Type
-              <select value={reportType} onChange={(e) => setReportType(e.target.value)}>
+              <select
+                value={reportType}
+                onChange={(e) => setReportType(e.target.value)}
+              >
                 <option>Sales Report</option>
                 <option>Product Report</option>
                 <option>Seller Report</option>
@@ -539,7 +1196,9 @@ export default function AnalyticsReports() {
               Report Period
               <select
                 value={reportPeriod}
-                onChange={(e) => setReportPeriod(e.target.value as Period)}
+                onChange={(e) =>
+                  setReportPeriod(e.target.value as Period)
+                }
               >
                 <option>Daily</option>
                 <option>Weekly</option>
@@ -548,17 +1207,20 @@ export default function AnalyticsReports() {
               </select>
             </label>
 
-            <button className="admin-primary-button" onClick={() => {
-              setPeriod(reportPeriod)
-              generateReport()
-            }}>
+            <button
+              className="admin-primary-button"
+              onClick={() => {
+                setPeriod(reportPeriod)
+                generateReport()
+              }}
+            >
               <Download size={17} /> Generate CSV Report
             </button>
           </div>
 
           <div className="finance-notice">
-            The report period currently selects the sample sales dataset.
-            Database-backed date filtering will be added during backend integration.
+            Reports are calculated from live Firebase records.
+            The selected period applies to the sales chart and sales CSV.
           </div>
         </div>
       )}
@@ -575,13 +1237,41 @@ export default function AnalyticsReports() {
 
           <div className="analytics-export-grid">
             {[
-              { name: 'Sales Report', description: 'Revenue and order performance', action: exportSales },
-              { name: 'Product Report', description: 'Product sales and inventory', action: exportProducts },
-              { name: 'Seller Report', description: 'Seller performance and earnings', action: exportSellers },
-              { name: 'Customer Report', description: 'Customer purchasing behavior', action: exportCustomers },
-              { name: 'Order Report', description: 'Order statuses and performance', action: exportOrders },
+              {
+                name: 'Sales Report',
+                description: 'Revenue and order performance',
+                action: exportSales,
+              },
+              {
+                name: 'Product Report',
+                description: 'Product sales and inventory',
+                action: exportProducts,
+              },
+              {
+                name: 'Seller Report',
+                description: 'Seller performance and earnings',
+                action: exportSellers,
+              },
+              {
+                name: 'Customer Report',
+                description: 'Customer purchasing behavior',
+                action: exportCustomers,
+              },
+              {
+                name: 'Order Report',
+                description: 'Order statuses and performance',
+                action: exportOrders,
+              },
+              {
+                name: 'Category Report',
+                description: 'Category sales and revenue',
+                action: exportCategories,
+              },
             ].map((report) => (
-              <div className="analytics-export-card" key={report.name}>
+              <div
+                className="analytics-export-card"
+                key={report.name}
+              >
                 <FileText size={22} />
                 <div>
                   <h3>{report.name}</h3>
@@ -601,8 +1291,9 @@ export default function AnalyticsReports() {
       )}
 
       <div className="admin-section-note">
-        Analytics currently use demonstration data. Actual marketplace
-        statistics will be calculated from verified MySQL records.
+        Analytics are calculated from live Firestore orders, products
+        and user accounts. Reports update automatically when Firebase
+        records change.
       </div>
     </div>
   )
@@ -616,7 +1307,7 @@ function SalesChart({
 }: {
   period: Period
   setPeriod: (period: Period) => void
-  chartData: { label: string; revenue: number; orders: number }[]
+  chartData: ChartItem[]
   maximum: number
 }) {
   return (
@@ -644,7 +1335,9 @@ function SalesChart({
             <div className="admin-report-bar-area">
               <div
                 className="admin-report-bar"
-                style={{ height: `${(item.revenue / maximum) * 100}%` }}
+                style={{
+                  height: `${(item.revenue / maximum) * 100}%`,
+                }}
                 title={`${money(item.revenue)} / ${item.orders} orders`}
               />
             </div>
@@ -686,7 +1379,7 @@ function DataTable({
   empty,
 }: {
   headers: string[]
-  children: React.ReactNode
+  children: ReactNode
   empty: boolean
 }) {
   return (
@@ -694,14 +1387,19 @@ function DataTable({
       <table className="admin-table">
         <thead>
           <tr>
-            {headers.map((header) => <th key={header}>{header}</th>)}
+            {headers.map((header) => (
+              <th key={header}>{header}</th>
+            ))}
           </tr>
         </thead>
         <tbody>
           {children}
           {empty && (
             <tr>
-              <td colSpan={headers.length} className="admin-table-empty">
+              <td
+                colSpan={headers.length}
+                className="admin-table-empty"
+              >
                 No records found.
               </td>
             </tr>
@@ -712,7 +1410,11 @@ function DataTable({
   )
 }
 
-function CategoryTable() {
+function CategoryTable({
+  categories,
+}: {
+  categories: CategoryReport[]
+}) {
   return (
     <section className="admin-panel">
       <div className="admin-panel-heading">
@@ -739,6 +1441,14 @@ function CategoryTable() {
                 <td>{money(category.revenue)}</td>
               </tr>
             ))}
+
+            {!categories.length && (
+              <tr>
+                <td colSpan={3} className="admin-table-empty">
+                  No category sales found.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

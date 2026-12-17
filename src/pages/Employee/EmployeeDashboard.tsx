@@ -9,8 +9,6 @@ import EmployeeHeader from './components/EmployeeHeader'
 
 import EmployeeOverview from './sections/EmployeeOverview'
 import MyTasks from './sections/MyTasks'
-import EmployeeOrders from './sections/EmployeeOrders'
-import EmployeeCustomers from './sections/EmployeeCustomers'
 import EmployeeProducts from './sections/EmployeeProducts'
 import EmployeeAttendance from './sections/EmployeeAttendance'
 import EmployeeReports from './sections/EmployeeReports'
@@ -70,13 +68,6 @@ function EmployeeDashboard() {
 
       case 'My Tasks':
         return <MyTasks />
-
-      case 'Order Management':
-        return <EmployeeOrders />
-
-      case 'Customer Management':
-        return <EmployeeCustomers />
-
       case 'Product Management':
         return <EmployeeProducts />
 
@@ -93,9 +84,7 @@ function EmployeeDashboard() {
         return <EmployeeSettings />
 
       default:
-        return <EmployeeOverview />
-        case 'Order Management':
-     return <EmployeeOrders />
+      
      }
   }
 

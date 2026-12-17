@@ -1,0 +1,41 @@
+
+module.exports = {
+  root: true,
+
+  env: {
+    es6: true,
+    node: true,
+  },
+
+  extends: [
+    'eslint:recommended',
+    'plugin:import/errors',
+    'plugin:import/warnings',
+    'plugin:import/typescript',
+    'google',
+    'plugin:@typescript-eslint/recommended',
+  ],
+
+  parser: '@typescript-eslint/parser',
+
+  parserOptions: {
+    project: ['./tsconfig.json'],
+    sourceType: 'module',
+  },
+
+  ignorePatterns: [
+    '.eslintrc.js',
+    '/lib/**/*',
+    '/generated/**/*',
+  ],
+
+  plugins: ['import'],
+
+  rules: {
+    quotes: ['error', 'single'],
+    semi: ['error', 'never'],
+    'object-curly-spacing': ['error', 'always'],
+    'import/no-unresolved': 'off',
+    indent: ['error', 2],
+  },
+}
