@@ -1,6 +1,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Search,
   SlidersHorizontal,
@@ -33,7 +33,8 @@ import type { Product } from '../types'
 import './Shop.css'
 
 function Shop() {
-  const navigate = useNavigate()
+ const navigate = useNavigate()
+const [searchParams, setSearchParams] = useSearchParams()
 
   // CART CONTEXT
   const { addToCart } = useCart()
@@ -109,10 +110,17 @@ function Shop() {
   )
 
   // FILTER STATES
-  const [search, setSearch] = useState('')
-  const [activeCategory, setActiveCategory] = useState('All')
-  const [sort, setSort] = useState('featured')
+const [search, setSearch] = useState(
+  () => searchParams.get('search') ?? ''
+)
 
+const [activeCategory, setActiveCategory] = useState('All')
+const [sort, setSort] = useState('featured')
+
+// SYNCHRONIZE HEADER SEARCH WITH SHOP PAGE
+useEffect(() => {
+  setSearch(searchParams.get('search') ?? '')
+}, [searchParams])
   // MAXIMUM PRICE
   const maxPriceLimit = Math.max(
     ...allProducts.map((product) => product.price),
@@ -193,12 +201,17 @@ function Shop() {
   }
 
   // CLEAR ALL FILTERS
-  const clearFilters = () => {
-    setSearch('')
-    setActiveCategory('All')
-    setSort('featured')
-    setMaxPrice(maxPriceLimit)
-  }
+const clearFilters = () => {
+  setSearch('')
+  setActiveCategory('All')
+  setSort('featured')
+  setMaxPrice(maxPriceLimit)
+
+  const updatedParams = new URLSearchParams(searchParams)
+  updatedParams.delete('search')
+
+  setSearchParams(updatedParams, { replace: true })
+}
 
   // CATEGORY ICONS
   const categoryIcons = [
@@ -369,14 +382,21 @@ function Shop() {
             />
 
             {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                aria-label="Clear search"
-              >
-                <X size={17} />
-              </button>
-            )}
+        <button
+       type="button"
+      onClick={() => {
+        setSearch('')
+
+        const updatedParams = new URLSearchParams(searchParams)
+        updatedParams.delete('search')
+
+        setSearchParams(updatedParams, { replace: true })
+       }}
+         aria-label="Clear search"
+          >
+            <X size={17} />
+        </button>
+         )}
           </div>
 
           <div className="shop-price-filter">
