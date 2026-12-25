@@ -1,4 +1,4 @@
-import {
+﻿import {
   useState,
   useEffect,
   type FormEvent,
@@ -76,6 +76,7 @@ type OrderStatus = 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled'
 interface SellerOrder {
   id: string
   orderNumber: string
+  customerId: string
   customer: string
   product: string
   date: string
@@ -303,6 +304,7 @@ function SellerDashboard() {
   const [loadingStore, setLoadingStore] = useState(true)
   const [savingStore, setSavingStore] = useState(false)
 
+ 
   // LOAD SELLER ORDERS FROM FIRESTORE IN REAL TIME
   useEffect(() => {
     const currentUser = auth.currentUser
@@ -341,14 +343,19 @@ function SellerDashboard() {
 
           const createdAt = data.createdAt?.toDate?.()
 
+          const orderDate =
+            data.date ??
+            (createdAt instanceof Date
+              ? createdAt.toLocaleDateString('en-US')
+              : 'Date unavailable')
+
           return {
             id: item.id,
             orderNumber: String(data.orderId ?? item.id),
+            customerId: String(data.customerId ?? ''),
             customer: String(data.customer ?? 'Customer'),
             product: String(data.product ?? 'Product'),
-            date: createdAt
-              ? createdAt.toLocaleDateString()
-              : String(data.date ?? ''),
+            date: String(orderDate),
             amount: Number(data.amount ?? 0),
             quantity: Number(data.quantity ?? 1),
             status,
@@ -370,6 +377,7 @@ function SellerDashboard() {
       unsubscribe()
     }
   }, [])
+
 
   // LOAD SELLER STORE SETTINGS FROM FIRESTORE
   useEffect(() => {
@@ -852,37 +860,61 @@ function SellerDashboard() {
     }
   }
 
-  // SALES CALCULATIONS
-  const totalWeeklySales = weeklySales.reduce(
-    (total, item) => total + item.value,
-    0
+  // SALES CALCULATIONS - REAL FIREBASE DATA
+
+// Exclude cancelled orders from revenue.
+const validRevenueOrders = orders.filter(
+  (order) => order.status !== 'Cancelled'
+)
+
+// Total revenue from the seller's non-cancelled order items.
+   const totalSellerRevenue = validRevenueOrders.reduce(
+  (total, order) => total + order.amount,
+  0
+)
+
+// Count unique customer orders, not individual product documents.
+const totalSellerOrders = new Set(
+  orders.map((order) => order.orderNumber)
+).size
+
+// Count unique customers.
+const totalSellerCustomers = new Set(
+  orders
+    .map((order) => order.customerId)
+    .filter(Boolean)
+).size
+
+// Revenue from delivered orders.
+const deliveredRevenue = orders
+  .filter((order) => order.status === 'Delivered')
+  .reduce((total, order) => total + order.amount, 0)
+
+// Revenue from orders awaiting delivery.
+const pendingRevenue = orders
+  .filter(
+    (order) =>
+      order.status === 'Processing' ||
+      order.status === 'Shipped'
   )
+  .reduce((total, order) => total + order.amount, 0)
+
+// Order status totals.
+const deliveredOrders = orders.filter(
+  (order) => order.status === 'Delivered'
+).length
+
+const cancelledOrders = orders.filter(
+  (order) => order.status === 'Cancelled'
+).length
+const totalWeeklySales = weeklySales.reduce(
+  (total, item) => total + item.value,
+  0
+)
 
   const averageSales = Math.round(
     totalWeeklySales / weeklySales.length
   )
-
-  const deliveredRevenue = orders
-    .filter((order) => order.status === 'Delivered')
-    .reduce((total, order) => total + order.amount, 0)
-
-  const pendingRevenue = orders
-    .filter((order) => order.status === 'Processing' || order.status === 'Shipped')
-    .reduce((total, order) => total + order.amount, 0)
-
-  const totalSampleRevenue = orders.reduce(
-    (total, order) => total + order.amount,
-    0
-  )
-
-  const deliveredOrders = orders.filter(
-    (order) => order.status === 'Delivered'
-  ).length
-
-  const cancelledOrders = orders.filter(
-    (order) => order.status === 'Cancelled'
-  ).length
-
   // STORE SETTINGS
   const handleStoreFormChange = (
     event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -1042,7 +1074,7 @@ function SellerDashboard() {
           </button>
 
           <div className="seller-sidebar-copyright">
-            © 2026 Furniture Studio
+            Â© 2026 Furniture Studio
           </div>
         </div>
       </aside>
@@ -1131,7 +1163,7 @@ function SellerDashboard() {
 
               <div className="seller-demo-notice">
                 <span className="seller-demo-dot" />
-                Preview dashboard — statistics and orders are sample data
+                Preview dashboard â€” statistics and orders are sample data
                 until Firebase integration is completed.
               </div>
 
@@ -1143,7 +1175,7 @@ function SellerDashboard() {
                       <CircleDollarSign size={21} />
                     </div>
                   </div>
-                  <h3>{formatPrice(128450)}</h3>
+                  <h3>{formatPrice(totalSellerRevenue)}</h3>
                   <div className="seller-stat-growth">
                     <TrendingUp size={15} />
                     <strong>12.8%</strong>
@@ -1158,7 +1190,7 @@ function SellerDashboard() {
                       <ShoppingBag size={21} />
                     </div>
                   </div>
-                  <h3>84</h3>
+                  <h3>{totalSellerOrders}</h3>
                   <div className="seller-stat-growth">
                     <TrendingUp size={15} />
                     <strong>8.2%</strong>
@@ -1173,7 +1205,7 @@ function SellerDashboard() {
                       <Package size={21} />
                     </div>
                   </div>
-                  <h3>{36 + products.length}</h3>
+                 <h3>{products.length}</h3>
                   <div className="seller-stat-caption">
                     <span>Products in your catalog</span>
                   </div>
@@ -1186,7 +1218,7 @@ function SellerDashboard() {
                       <Users size={21} />
                     </div>
                   </div>
-                  <h3>62</h3>
+                  <h3>{totalSellerCustomers}</h3>
                   <div className="seller-stat-growth">
                     <TrendingUp size={15} />
                     <strong>5.4%</strong>
@@ -1492,7 +1524,7 @@ function SellerDashboard() {
                         <ImagePlus size={30} />
                       </div>
                       <strong>Click to upload product image</strong>
-                      <span>PNG, JPG or WEBP · Maximum file size 5MB</span>
+                      <span>PNG, JPG or WEBP Â· Maximum file size 5MB</span>
                       <div className="seller-upload-button">
                         <UploadCloud size={17} />
                         Choose Image
@@ -2022,9 +2054,9 @@ function SellerDashboard() {
               </div>
 
               <div className="seller-demo-notice">
-                <span className="seller-demo-dot" />
-                Analytics are based on the sample order data in this preview.
-              </div>
+               <span className="seller-demo-dot" />
+                  Dashboard statistics and orders are connected to your Firebase seller account.
+                </div>
 
               <div className="seller-report-stats">
                 <article className="seller-report-stat">
@@ -2032,8 +2064,8 @@ function SellerDashboard() {
                     <CircleDollarSign size={22} />
                   </div>
                   <span>Order Value</span>
-                  <h3>{formatPrice(totalSampleRevenue)}</h3>
-                  <small>All sample orders</small>
+                  <h3>{formatPrice(totalSellerRevenue)}</h3>
+                  <small>Revenue from your Firebase orders</small>
                 </article>
 
                 <article className="seller-report-stat">
@@ -2041,8 +2073,8 @@ function SellerDashboard() {
                     <ShoppingBag size={22} />
                   </div>
                   <span>Total Orders</span>
-                  <h3>{orders.length}</h3>
-                  <small>Orders in this preview</small>
+                  <h3>{totalSellerOrders}</h3>
+                   <small>Unique customer orders</small>              
                 </article>
 
                 <article className="seller-report-stat">
@@ -2139,7 +2171,7 @@ function SellerDashboard() {
                   </div>
                   <div className="seller-analytics-metric">
                     <span>Total order value</span>
-                    <strong>{formatPrice(totalSampleRevenue)}</strong>
+                    <h3>{totalSellerOrders}</h3>
                   </div>
                 </article>
               </div>
@@ -2165,10 +2197,10 @@ function SellerDashboard() {
                 </button>
               </div>
 
-              <div className="seller-demo-notice">
+               <div className="seller-demo-notice">
                 <span className="seller-demo-dot" />
-                These are demonstration calculations, not actual payouts or verified payments.
-              </div>
+              These reports are based on your actual Firebase seller data.
+               </div>
 
               <div className="seller-earnings-cards">
                 <article className="seller-earning-card earning-main">
@@ -2176,7 +2208,7 @@ function SellerDashboard() {
                     <Wallet size={22} />
                   </div>
                   <span>Total Order Revenue</span>
-                  <h3>{formatPrice(totalSampleRevenue)}</h3>
+                  <h3>{formatPrice(totalSellerRevenue)}</h3>
                   <p>Value of all sample orders</p>
                 </article>
 
@@ -2293,8 +2325,9 @@ function SellerDashboard() {
                     <CircleDollarSign size={22} />
                   </div>
                   <span>Total Revenue</span>
-                  <h3>ETB 128,450</h3>
-                  <small><TrendingUp size={14} />12.8% compared to previous period</small>
+                  <h3>{formatPrice(totalSellerRevenue)}</h3>
+                  <small>Revenue from your Firebase orders</small>
+                  
                 </article>
 
                 <article className="seller-report-stat">
@@ -2302,7 +2335,7 @@ function SellerDashboard() {
                     <ShoppingBag size={22} />
                   </div>
                   <span>Total Orders</span>
-                  <h3>84</h3>
+                  <h3>{totalSellerOrders}</h3>
                   <small><TrendingUp size={14} />8.2% compared to previous period</small>
                 </article>
 
@@ -2536,7 +2569,7 @@ function SellerDashboard() {
 
           {/* FOOTER */}
           <footer className="seller-dashboard-footer">
-            <span>© 2026 Furniture Studio. All rights reserved.</span>
+            <span>Â© 2026 Furniture Studio. All rights reserved.</span>
             <span>Seller Workspace</span>
           </footer>
         </div>

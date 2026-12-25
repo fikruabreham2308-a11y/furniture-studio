@@ -51,15 +51,25 @@
 .profile-hero {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(120deg, #eee8dc, #f7f3eb 60%, #e8dfd0);
   padding: 75px 7%;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(20, 18, 15, 0.82) 0%,
+      rgba(20, 18, 15, 0.65) 50%,
+      rgba(20, 18, 15, 0.30) 100%
+    ),
+    url('https://i.pinimg.com/736x/8c/fa/ad/8cfaad9989616dcd28b24ccf2d19b482.jpg');
+  background-size: cover;
+  background-position: center 55%;
+  background-repeat: no-repeat;
 }
 
 .profile-hero::before,
 .profile-hero::after {
   content: '';
   position: absolute;
-  border: 1px solid rgba(179, 138, 80, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 50%;
   pointer-events: none;
 }
@@ -91,7 +101,7 @@
 .profile-eyebrow,
 .profile-card-eyebrow {
   display: block;
-  color: var(--profile-gold-dark);
+  color: #e4c18e;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 2.2px;
@@ -104,15 +114,16 @@
   font-weight: 600;
   margin: 0;
   letter-spacing: -1.5px;
+  color: #ffffff;
 }
 
 .profile-hero h1 span {
-  color: var(--profile-gold);
+  color: #e4bd82;
 }
 
 .profile-hero-text > p {
   max-width: 540px;
-  color: #777166;
+  color: rgba(255, 255, 255, 0.85);
   line-height: 1.8;
   font-size: 14px;
   margin: 17px 0 22px;
@@ -123,11 +134,11 @@
   align-items: center;
   gap: 12px;
   font-size: 12px;
-  color: #8c867b;
+  color: rgba(255, 255, 255, 0.75);
 }
 
 .profile-breadcrumb a {
-  color: var(--profile-gold-dark);
+  color: #e4bd82;
   text-decoration: none;
 }
 
@@ -141,9 +152,9 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: rgba(148, 112, 62, 0.65);
-  border: 1px solid rgba(148, 112, 62, 0.28);
-  background: rgba(255, 255, 255, 0.25);
+  color: rgba(228, 189, 130, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
   animation: profileFloat 5s ease-in-out infinite;
 }
 

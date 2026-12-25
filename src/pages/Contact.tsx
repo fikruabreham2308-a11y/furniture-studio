@@ -1,6 +1,8 @@
 
 import { useState, type FormEvent } from 'react'
 
+import emailjs from '@emailjs/browser'
+
 import {
   ArrowRight,
   ArrowUpRight,
@@ -16,11 +18,13 @@ import {
 
 import './Contact.css'
 
+type ContactStatus = 'success' | 'error' | null
+
 function Contact() {
   const [isSending, setIsSending] = useState(false)
-  const [status, setStatus] = useState<'success' | null>(null)
+  const [status, setStatus] = useState<ContactStatus>(null)
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     const form = event.currentTarget
@@ -28,14 +32,38 @@ function Contact() {
     setIsSending(true)
     setStatus(null)
 
-    // Frontend demonstration only.
-    // This form does not send an actual email.
+    const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID
+    const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID
+    const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY
 
-    setTimeout(() => {
+    if (!serviceId || !templateId || !publicKey) {
+      console.error('EmailJS configuration is missing.')
+
       setIsSending(false)
+      setStatus('error')
+      return
+    }
+
+    try {
+      await emailjs.sendForm(
+        serviceId,
+        templateId,
+        form,
+        {
+          publicKey,
+        }
+      )
+
       setStatus('success')
       form.reset()
-    }, 800)
+
+    } catch (error) {
+      console.error('Contact email sending failed:', error)
+      setStatus('error')
+
+    } finally {
+      setIsSending(false)
+    }
   }
 
   return (
@@ -367,7 +395,21 @@ function Contact() {
                 <CheckCircle size={20} />
 
                 <span>
-                  Your message has been submitted successfully!
+                  Your message has been sent successfully!
+                </span>
+              </div>
+            )}
+
+            {status === 'error' && (
+              <div
+                className="contact-status contact-error"
+                role="alert"
+              >
+                <Mail size={20} />
+
+                <span>
+                  Sorry, we couldn't send your message.
+                  Please check your connection and try again.
                 </span>
               </div>
             )}

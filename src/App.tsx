@@ -1,32 +1,33 @@
 
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 
 // CUSTOMER PAGES
-import Shop from './pages/Shop'
-import Contact from './pages/Contact'
-import Gallery from './pages/Gallery'
-import About from './pages/About'
-import ForgotPassword from './pages/ForgotPassword'
-import Home from './pages/Home'
-import Wishlist from './pages/Wishlist'
-import SellerRegister from './pages/SellerRegister'
-import Login from './pages/login'
-import Register from './pages/register'
-import Profile from './pages/Profile'
-import Orders from './pages/Orders'
-import CategoryPage from './pages/CategoryPage'
-import ProductDetails from './pages/ProductDetails'
-import CartPage from './pages/CartPage'
-import Checkout from './pages/Checkout'
+const Shop = lazy(() => import('./pages/Shop'))
+const Contact = lazy(() => import('./pages/Contact'))
+const Gallery = lazy(() => import('./pages/Gallery'))
+const About = lazy(() => import('./pages/About'))
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
+const Home = lazy(() => import('./pages/Home'))
+const Wishlist = lazy(() => import('./pages/Wishlist'))
+const SellerRegister = lazy(() => import('./pages/SellerRegister'))
+const Login = lazy(() => import('./pages/login'))
+const Register = lazy(() => import('./pages/register'))
+const Profile = lazy(() => import('./pages/Profile'))
+const Orders = lazy(() => import('./pages/Orders'))
+const CategoryPage = lazy(() => import('./pages/CategoryPage'))
+const ProductDetails = lazy(() => import('./pages/ProductDetails'))
+const CartPage = lazy(() => import('./pages/CartPage'))
+const Checkout = lazy(() => import('./pages/Checkout'))
 
 // DASHBOARDS
-import AdminDashboard from './pages/Admin/AdminDashboard'
-import EmployeeDashboard from './pages/Employee/EmployeeDashboard'
-import SellerDashboard from './pages/SellerDashboard'
-import DeliveryDashboard from './pages/Delivery/DeliveryDashboard'
+const AdminDashboard = lazy(() => import('./pages/Admin/AdminDashboard'))
+const EmployeeDashboard = lazy(() => import('./pages/Employee/EmployeeDashboard'))
+const SellerDashboard = lazy(() => import('./pages/SellerDashboard'))
+const DeliveryDashboard = lazy(() => import('./pages/Delivery/DeliveryDashboard'))
 
 // LAYOUT
-import MainLayout from './layouts/MainLayout'
+const MainLayout = lazy(() => import('./layouts/MainLayout'))
 
 // CONTEXT PROVIDERS
 import { AuthProvider } from './context/AuthContext'
@@ -35,6 +36,25 @@ import { WishlistProvider } from './context/WishlistContext'
 
 // GLOBAL CSS
 import './App.css'
+
+// =====================================
+// LOADING FALLBACK
+// =====================================
+
+function PageLoading() {
+  return (
+    <div
+      style={{
+        minHeight: '60vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      Loading...
+    </div>
+  )
+}
 
 // =====================================
 // PLACEHOLDER PAGE
@@ -60,156 +80,87 @@ function App() {
         <WishlistProvider>
           <BrowserRouter>
             <div className="app">
+              <Suspense fallback={<PageLoading />}>
+                <Routes>
 
-              <Routes>
-
-                {/* =========================
-                    SUPER ADMIN DASHBOARD
-                ========================= */}
-
-                <Route
-                  path="/admin"
-                  element={<AdminDashboard />}
-                />
-
-                {/* =========================
-                    SELLER DASHBOARD
-                ========================= */}
-
-                <Route
-                  path="/seller/dashboard"
-                  element={<SellerDashboard />}
-                />
-
-                {/* =========================
-                    EMPLOYEE DASHBOARD
-                ========================= */}
-
-                <Route
-                  path="/employee/dashboard"
-                  element={<EmployeeDashboard />}
-                />
-
-                {/* =========================
-                    DELIVERY DASHBOARD
-                ========================= */}
-
-                <Route
-                  path="/Delivery/dashboard"
-                  element={<DeliveryDashboard />}
-                />
-
-                {/* =========================
-                    CUSTOMER WEBSITE
-                ========================= */}
-
-                <Route element={<MainLayout />}>
-
+                  {/* SUPER ADMIN DASHBOARD */}
                   <Route
-                    path="/"
-                    element={<Home />}
+                    path="/admin"
+                    element={<AdminDashboard />}
                   />
 
+                  {/* SELLER DASHBOARD */}
                   <Route
-                    path="/shop"
-                    element={<Shop />}
+                    path="/seller/dashboard"
+                    element={<SellerDashboard />}
                   />
 
+                  {/* EMPLOYEE DASHBOARD */}
                   <Route
-                    path="/gallery"
-                    element={<Gallery />}
+                    path="/employee/dashboard"
+                    element={<EmployeeDashboard />}
                   />
 
+                  {/* DELIVERY DASHBOARD */}
                   <Route
-                    path="/about"
-                    element={<About />}
+                    path="/Delivery/dashboard"
+                    element={<DeliveryDashboard />}
                   />
 
-                  <Route
-                    path="/contact"
-                    element={<Contact />}
-                  />
+                  {/* CUSTOMER WEBSITE */}
+                  <Route element={<MainLayout />}>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/shop" element={<Shop />} />
+                    <Route path="/gallery" element={<Gallery />} />
+                    <Route path="/about" element={<About />} />
+                    <Route path="/contact" element={<Contact />} />
 
-                  {/* CART AND CHECKOUT */}
+                    {/* CART AND CHECKOUT */}
+                    <Route path="/cart" element={<CartPage />} />
+                    <Route path="/checkout" element={<Checkout />} />
+                    <Route path="/wishlist" element={<Wishlist />} />
 
-                  <Route
-                    path="/cart"
-                    element={<CartPage />}
-                  />
+                    {/* AUTHENTICATION */}
+                    <Route path="/login" element={<Login />} />
+                    <Route path="/register" element={<Register />} />
+                    <Route
+                      path="/forgot-password"
+                      element={<ForgotPassword />}
+                    />
 
-                  <Route
-                    path="/checkout"
-                    element={<Checkout />}
-                  />
+                    {/* CUSTOMER ACCOUNT */}
+                    <Route path="/profile" element={<Profile />} />
+                    <Route path="/orders" element={<Orders />} />
 
-                  <Route
-                    path="/wishlist"
-                    element={<Wishlist />}
-                  />
+                    {/* PRODUCT CATEGORY */}
+                    <Route
+                      path="/category/:categoryName"
+                      element={<CategoryPage />}
+                    />
 
-                  {/* AUTHENTICATION */}
+                    {/* SELLER REGISTRATION */}
+                    <Route
+                      path="/seller/register"
+                      element={<SellerRegister />}
+                    />
 
-                  <Route
-                    path="/login"
-                    element={<Login />}
-                  />
+                    {/* PRODUCT DETAILS */}
+                    <Route
+                      path="/product/:productId"
+                      element={<ProductDetails />}
+                    />
 
-                  <Route
-                    path="/register"
-                    element={<Register />}
-                  />
+                    {/* 404 PAGE */}
+                    <Route
+                      path="*"
+                      element={
+                        <PlaceholderPage title="404 - Page Not Found" />
+                      }
+                    />
+                  </Route>
 
-                  <Route
-                    path="/forgot-password"
-                    element={<ForgotPassword />}
-                  />
-
-                  {/* CUSTOMER ACCOUNT */}
-
-                  <Route
-                    path="/profile"
-                    element={<Profile />}
-                  />
-
-                  <Route
-                    path="/orders"
-                    element={<Orders />}
-                  />
-
-                  {/* PRODUCT CATEGORY */}
-
-                  <Route
-                    path="/category/:categoryName"
-                    element={<CategoryPage />}
-                  />
-
-                  {/* SELLER REGISTRATION */}
-
-                  <Route
-                    path="/seller/register"
-                    element={<SellerRegister />}
-                  />
-
-                  {/* PRODUCT DETAILS */}
-
-                  <Route
-                    path="/product/:productId"
-                    element={<ProductDetails />}
-                  />
-
-                  {/* 404 PAGE */}
-
-                  <Route
-                    path="*"
-                    element={
-                      <PlaceholderPage title="404 - Page Not Found" />
-                    }
-                  />
-
-                </Route>
-
-              </Routes>
-
+                </Routes>
+              </Suspense>
             </div>
           </BrowserRouter>
         </WishlistProvider>

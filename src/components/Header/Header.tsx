@@ -1,5 +1,6 @@
 
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 
 import {
   Search,
@@ -22,6 +23,19 @@ function Header() {
   const { totalItems } = useCart()
   const { wishlistCount } = useWishlist()
 
+  const [searchQuery, setSearchQuery] = useState('')
+  const navigate = useNavigate()
+
+  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    const query = searchQuery.trim()
+
+    if (!query) return
+
+    navigate(`/shop?search=${encodeURIComponent(query)}`)
+  }
+
   return (
     <header className="site-header">
       <div className="header-container">
@@ -35,15 +49,17 @@ function Header() {
           </span>
         </Link>
 
-        {/* Search Bar */}
+        {/* Functional Search Bar */}
         <form
           className="header-search"
-          onSubmit={(event) => event.preventDefault()}
+          onSubmit={handleSearch}
         >
           <input
             type="search"
             placeholder="Search furniture, brands and more..."
             aria-label="Search furniture"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
           />
 
           <button type="submit" aria-label="Search">
@@ -72,7 +88,7 @@ function Header() {
             }
           </button>
 
-          {/* Wishlist with Automatic Count */}
+          {/* Wishlist */}
           <Link
             to="/wishlist"
             className="header-icon-button cart-button wishlist-button"
@@ -88,7 +104,7 @@ function Header() {
             )}
           </Link>
 
-          {/* Shopping Cart with Automatic Count */}
+          {/* Shopping Cart */}
           <Link
             to="/cart"
             className="header-icon-button cart-button"
@@ -104,7 +120,7 @@ function Header() {
             )}
           </Link>
 
-          {/* Customer Account - Login / Register */}
+          {/* Customer Account */}
           <Link
             to="/login"
             className="header-icon-button account-button"

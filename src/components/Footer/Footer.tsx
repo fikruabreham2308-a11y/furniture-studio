@@ -139,12 +139,12 @@ function Footer() {
 
           <p>
             <Phone size={17} />
-            <span>Contact us for assistance</span>
+            <span>Contact us(0918946181)</span>
           </p>
 
           <p>
             <Mail size={17} />
-            <span>support@furniturestudio.com</span>
+            <span>fikruabreham2308@gmail.com</span>
           </p>
 
           <p>

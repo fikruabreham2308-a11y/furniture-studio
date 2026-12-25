@@ -10,7 +10,7 @@
   font-family: 'DM Sans', sans-serif;
 }
 
-/* HEADER */
+/* HEADER - LUXURY BACKGROUND IMAGE */
 
 .wishlist-header {
   position: relative;
@@ -20,7 +20,19 @@
   align-items: center;
   justify-content: space-between;
   overflow: hidden;
-  background: linear-gradient(110deg, #f0ebe1, #e6dfd2);
+
+  background:
+    linear-gradient(
+      90deg,
+      rgba(20, 18, 15, 0.78) 0%,
+      rgba(20, 18, 15, 0.58) 48%,
+      rgba(20, 18, 15, 0.25) 100%
+    ),
+    url('https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=2000&q=85');
+
+  background-size: cover;
+  background-position: center 55%;
+  background-repeat: no-repeat;
 }
 
 .wishlist-header-content {
@@ -37,21 +49,26 @@
   letter-spacing: 2.5px;
 }
 
+.wishlist-header .wishlist-eyebrow {
+  color: #e3c18e;
+}
+
 .wishlist-header h1 {
   margin: 15px 0;
   font-family: 'Playfair Display', serif;
   font-size: clamp(38px, 5vw, 58px);
   font-weight: 500;
+  color: #ffffff;
 }
 
 .wishlist-header h1 span {
-  color: #aa8958;
+  color: #e4bd82;
   font-style: italic;
 }
 
 .wishlist-header-content > p {
   max-width: 440px;
-  color: #777268;
+  color: rgba(255, 255, 255, 0.85);
   font-size: 14px;
   line-height: 1.8;
 }
@@ -60,23 +77,27 @@
   display: flex;
   gap: 10px;
   margin-top: 23px;
-  color: #8a8478;
+  color: rgba(255, 255, 255, 0.75);
   font-size: 12px;
 }
 
 .wishlist-breadcrumb a {
-  color: #a17c45;
+  color: #e4bd82;
   text-decoration: none;
 }
 
 .wishlist-header-icon {
+  position: relative;
+  z-index: 2;
   width: 145px;
   height: 145px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(161, 124, 69, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 50%;
-  color: #ad8b5b;
+  color: #f0d5aa;
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(4px);
 }
 
 /* MAIN CONTAINER */
@@ -329,6 +350,7 @@
   .wishlist-header {
     min-height: 250px;
     padding: 45px 6%;
+    background-position: center;
   }
 
   .wishlist-header-icon {

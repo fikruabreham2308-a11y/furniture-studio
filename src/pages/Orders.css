@@ -598,3 +598,91 @@
     transition: none;
   }
 }
+ /* The my order background image code  */
+
+/* =====================================
+   MY ORDERS - LUXURY BACKGROUND
+===================================== */
+
+.orders-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 75px 7%;
+
+  background:
+    linear-gradient(
+      90deg,
+      rgba(20, 18, 15, 0.80) 0%,
+      rgba(20, 18, 15, 0.62) 50%,
+      rgba(20, 18, 15, 0.28) 100%
+    ),
+    url('https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=2000&q=85');
+
+  background-size: cover;
+  background-position: center 55%;
+  background-repeat: no-repeat;
+
+  color: #fff;
+}
+
+/* Decorative circles */
+.orders-hero::after {
+  content: '';
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  right: 8%;
+  top: -180px;
+  border: 1px solid rgba(255,255,255,.15);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 35px rgba(255,255,255,.025),
+    0 0 0 70px rgba(255,255,255,.025);
+}
+
+/* Header content */
+.orders-hero-content {
+  position: relative;
+  z-index: 1;
+  max-width: 1200px;
+  margin: auto;
+}
+
+.orders-eyebrow {
+  display: inline-block;
+  color: #e3c18e;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.orders-hero h1 {
+  margin: 13px 0;
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(36px, 5vw, 55px);
+  color: #fff;
+}
+
+.orders-hero p {
+  max-width: 520px;
+  color: rgba(255,255,255,.88);
+  line-height: 1.8;
+}
+
+.orders-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 25px;
+  color: rgba(255,255,255,.8);
+  font-size: 13px;
+}
+
+.orders-breadcrumb a {
+  color: #e3c18e;
+  text-decoration: none;
+}
+
+.orders-breadcrumb a:hover {
+  color: #fff;
+}

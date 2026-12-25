@@ -1,1022 +1,862 @@
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Copy,
   CreditCard,
   MapPin,
   ShieldCheck,
   Truck,
+  Wallet,
+  Building2,
+  Smartphone,
+  Upload,
+  X,
 } from 'lucide-react'
-
-import {
-  collection,
-  doc,
-  serverTimestamp,
-  writeBatch,
-} from 'firebase/firestore'
-
+import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
 import { db } from '../config/firebase'
-
 import './Checkout.css'
 
-type PaymentMethod = 'cash' | 'online'
+const PLATFORM_SELLER_ID = 'FS-PLT-1797084965466'
+const DELIVERY_FEE = 500
 
-interface CheckoutForm {
-  fullName: string
-  email: string
-  phone: string
-  region: string
-  city: string
-  subCity: string
-  street: string
-  landmark: string
-  instructions: string
+const CBE_ACCOUNT = {
+  businessName: 'Furniture Studio',
+  bankName: 'Commercial Bank of Ethiopia',
+  accountHolder: 'Fikru Abreham',
+  accountNumber: '10000799911462',
 }
 
-const PLATFORM_SELLER_ID = 'FS-PLT-1797084965466'
+const TELEBIRR_NUMBER = '0918946181'
+
+const ETHIOPIAN_BANKS = [
+  'Commercial Bank of Ethiopia (CBE)',
+  'Awash Bank',
+  'Bank of Abyssinia',
+  'Dashen Bank',
+  'Wegagen Bank',
+  'Hibret Bank',
+  'Oromia Bank',
+  'Nib International Bank',
+  'Zemen Bank',
+  'Amhara Bank',
+]
+
+type PaymentMethod = 'cash' | 'bank' | 'telebirr'
 
 function Checkout() {
-  const {
-    cartItems,
-    subtotal,
-    totalItems,
-    clearCart,
-  } = useCart()
-
   const { firebaseUser, profile } = useAuth()
+  const { cartItems, subtotal, totalItems, clearCart } = useCart()
 
-  const [paymentMethod, setPaymentMethod] =
-    useState<PaymentMethod>('cash')
+  const profileData = (profile || {}) as Record<string, any>
 
-  const [form, setForm] = useState<CheckoutForm>({
-    fullName: '',
-    email: '',
-    phone: '',
-    region: '',
-    city: '',
-    subCity: '',
-    street: '',
-    landmark: '',
-    instructions: '',
-  })
+  const [fullName, setFullName] = useState(
+    profileData.fullName || profileData.name || ''
+  )
+  const [email, setEmail] = useState(
+    profileData.email || firebaseUser?.email || ''
+  )
+  const [phone, setPhone] = useState(profileData.phone || '')
+  const [region, setRegion] = useState(profileData.region || '')
+  const [city, setCity] = useState(profileData.city || '')
+  const [subCity, setSubCity] = useState(profileData.subCity || '')
+  const [streetAddress, setStreetAddress] = useState(
+    profileData.address || ''
+  )
+  const [deliveryNote, setDeliveryNote] = useState('')
 
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash')
+  const [selectedBank, setSelectedBank] = useState(
+    'Commercial Bank of Ethiopia (CBE)'
+  )
+  const [transactionId, setTransactionId] = useState('')
+  const [receiptFile, setReceiptFile] = useState<File | null>(null)
+  const [receiptPreview, setReceiptPreview] = useState('')
+  const [copied, setCopied] = useState(false)
+
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
   const [orderNumber, setOrderNumber] = useState('')
-  const [saveError, setSaveError] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [completedPaymentMethod, setCompletedPaymentMethod] = useState('')
 
-  const deliveryFee = 500
-  const total = subtotal + deliveryFee
+  const deliveryAddress = useMemo(
+    () =>
+      [streetAddress, subCity, city, region]
+        .filter(Boolean)
+        .join(', '),
+    [streetAddress, subCity, city, region]
+  )
 
-  const formatPrice = (price: number) =>
-    `ETB ${price.toLocaleString('en-US')}`
+  const total = subtotal + DELIVERY_FEE
 
-  const handleChange = (
-    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    const { name, value } = event.target
-
-    setForm((currentForm) => ({
-      ...currentForm,
-      [name]: value,
-    }))
+  const copyAccountNumber = async () => {
+    try {
+      await navigator.clipboard.writeText(CBE_ACCOUNT.accountNumber)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setError('Unable to copy the account number. Please copy it manually.')
+    }
   }
 
-  // =====================================
-  // PLACE ORDER AND SAVE TO FIRESTORE
-  // =====================================
-
-  const handleSubmit = async (
-    event: React.FormEvent<HTMLFormElement>
+  const handleReceiptChange = (
+    event: React.ChangeEvent<HTMLInputElement>
   ) => {
-    event.preventDefault()
+    const file = event.target.files?.[0]
 
-    if (cartItems.length === 0 || isSubmitting) {
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      setError('Please select an image file for the receipt.')
       return
     }
 
-    setSaveError('')
-
-    // VERIFY CUSTOMER ACCOUNT
-    if (
-      !firebaseUser ||
-      !profile ||
-      profile.role !== 'customer' ||
-      profile.status?.toLowerCase() !== 'active'
-    ) {
-      setSaveError(
-        'Your customer account could not be verified. Please log in again.'
-      )
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Receipt image must be smaller than 5 MB.')
       return
     }
 
-    // VERIFY CUSTOMER INFORMATION
-    if (
-      !form.fullName.trim() ||
-      !form.email.trim() ||
-      !form.phone.trim() ||
-      !form.region.trim() ||
-      !form.city.trim() ||
-      !form.subCity.trim() ||
-      !form.street.trim()
-    ) {
-      setSaveError(
-        'Please complete all required customer and delivery information.'
-      )
-      return
+    if (receiptPreview) {
+      URL.revokeObjectURL(receiptPreview)
     }
 
-    setIsSubmitting(true)
+    setReceiptFile(file)
+    setReceiptPreview(URL.createObjectURL(file))
+    setError('')
+  }
+
+  const removeReceipt = () => {
+    if (receiptPreview) {
+      URL.revokeObjectURL(receiptPreview)
+    }
+
+    setReceiptFile(null)
+    setReceiptPreview('')
+  }
+
+  const getPaymentStatus = () => {
+    if (paymentMethod === 'cash') return 'Pending'
+    return 'Pending Verification'
+  }
+
+  const getPaymentName = () => {
+    if (paymentMethod === 'cash') return 'Cash on Delivery'
+    if (paymentMethod === 'bank') return 'Bank Transfer'
+    return 'Telebirr'
+  }
+
+  const validateCheckout = () => {
+    if (!firebaseUser) {
+      setError('Please sign in before placing your order.')
+      return false
+    }
+
+    if (profileData.status && profileData.status !== 'active') {
+      setError('Your account must be active before placing an order.')
+      return false
+    }
+
+    if (!fullName.trim()) {
+      setError('Please enter your full name.')
+      return false
+    }
+
+    if (!email.trim()) {
+      setError('Please enter your email address.')
+      return false
+    }
+
+    if (!phone.trim()) {
+      setError('Please enter your phone number.')
+      return false
+    }
+
+    if (!city.trim() || !region.trim() || !streetAddress.trim()) {
+      setError('Please complete your delivery address.')
+      return false
+    }
+
+    if (!cartItems.length) {
+      setError('Your shopping cart is empty.')
+      return false
+    }
+
+    if (paymentMethod !== 'cash' && !transactionId.trim()) {
+      setError('Please enter your payment transaction/reference number.')
+      return false
+    }
+
+    return true
+  }
+
+  const handlePlaceOrder = async () => {
+    setError('')
+
+    if (!validateCheckout()) return
+
+    setLoading(true)
 
     try {
-      // =====================================
-      // 1. GENERATE ORDER REFERENCE
-      // =====================================
+      const orderNumberGenerated = `FS-${Date.now().toString().slice(-8)}`
 
-      const newOrderNumber =
-        `FS-${Date.now().toString().slice(-8)}`
+      const items = cartItems.map((item: any) => {
+        const product = item.product || {}
 
-      // =====================================
-      // 2. PREPARE DELIVERY ADDRESS
-      // =====================================
-
-      const deliveryAddress = [
-        form.region,
-        form.city,
-        form.subCity,
-        form.street,
-        form.landmark,
-      ]
-        .map((value) => value.trim())
-        .filter(Boolean)
-        .join(', ')
-
-      // =====================================
-      // 3. PREPARE ALL ORDER ITEMS
-      // =====================================
-
-      const orderItems = cartItems.map(
-        ({ product, quantity }) => {
-          const sellerId =
-            typeof product.sellerId === 'string'
-              ? product.sellerId.trim()
-              : ''
-
-          const productId =
-            product.id !== undefined &&
-            product.id !== null
-              ? String(product.id)
-              : ''
-
-          const price = Number(product.price)
-          const itemQuantity = Number(quantity)
-
-          return {
-            id: productId,
-            name: product.name,
-            image: product.image || '',
-            category: product.category || '',
-            price,
-            quantity: itemQuantity,
-            itemTotal: price * itemQuantity,
-            sellerId,
-
-            // Track product ownership.
-            ownershipStatus: !sellerId
-              ? 'pending_review'
-              : sellerId === PLATFORM_SELLER_ID
-                ? 'platform'
-                : 'external_seller',
-          }
+        return {
+          productId: product.id || '',
+          name: product.name || 'Furniture product',
+          category: product.category || '',
+          subcategory: product.subcategory || '',
+          price: Number(product.price || 0),
+          quantity: Number(item.quantity || 1),
+          image: product.image || '',
+          sellerId: product.sellerId || '',
+          sellerType: product.sellerType || '',
         }
+      })
+
+            const internalItems = items.filter(
+              item =>
+             !item.sellerId ||
+             item.sellerId === PLATFORM_SELLER_ID
+            )
+
+      const sellerItems = items.filter(
+        item =>
+          item.sellerId &&
+          item.sellerId !== PLATFORM_SELLER_ID
       )
 
-      // =====================================
-      // 4. VALIDATE PURCHASE INFORMATION
-      // =====================================
-
-      const invalidItem = orderItems.some(
-        (item) =>
-          !item.id ||
-          !item.name ||
-          !Number.isFinite(item.price) ||
-          item.price <= 0 ||
-          !Number.isInteger(item.quantity) ||
-          item.quantity <= 0 ||
-          !Number.isFinite(item.itemTotal)
+      const ownershipReviewItems = items.filter(
+        item => !item.sellerId
       )
 
-      if (invalidItem) {
-        throw new Error(
-          'One or more cart products contain invalid purchase information. Please check your cart.'
-        )
+      const paymentDetails = {
+        method: getPaymentName(),
+        paymentStatus: getPaymentStatus(),
+        bankName: paymentMethod === 'bank' ? selectedBank : '',
+        transactionId:
+          paymentMethod === 'cash' ? '' : transactionId.trim(),
+        receivingAccount:
+          paymentMethod === 'bank'
+            ? CBE_ACCOUNT.accountNumber
+            : paymentMethod === 'telebirr'
+              ? TELEBIRR_NUMBER
+              : '',
+        receiptFileName: receiptFile?.name || '',
+        verified: false,
       }
 
-      // =====================================
-      // 5. SEPARATE PRODUCTS BY OWNERSHIP
-      // =====================================
-
-      // Furniture Studio products.
-      const internalItems = orderItems.filter(
-        (item) => item.sellerId === PLATFORM_SELLER_ID
-      )
-
-      // Products belonging to identified external sellers.
-      const sellerItems = orderItems.filter(
-        (item) =>
-          item.sellerId !== PLATFORM_SELLER_ID &&
-          item.sellerId !== ''
-      )
-
-      // Products with missing ownership information.
-      // These remain in the main customer order.
-      const ownershipReviewItems = orderItems.filter(
-        (item) => !item.sellerId
-      )
-
-      const internalSubtotal = internalItems.reduce(
-        (sum, item) => sum + item.itemTotal,
-        0
-      )
-
-      // =====================================
-      // 6. PREPARE PAYMENT INFORMATION
-      // =====================================
-
-      const payment =
-        paymentMethod === 'cash'
-          ? 'Cash on Delivery'
-          : 'Online Payment (not yet activated)'
-
-      const paymentStatus =
-        paymentMethod === 'cash'
-          ? 'Pending'
-          : 'Not Processed'
-
-      const orderDate = new Date().toLocaleDateString(
-        'en-US',
-        {
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-        }
-      )
-
-      // =====================================
-      // 7. CREATE FIRESTORE BATCH
-      // =====================================
+      const orderData = {
+        orderNumber: orderNumberGenerated,
+        userId: firebaseUser!.uid,
+        customerId: firebaseUser!.uid,
+        customerName: fullName.trim(),
+        customerEmail: email.trim(),
+        customerPhone: phone.trim(),
+        deliveryAddress,
+        region: region.trim(),
+        city: city.trim(),
+        subCity: subCity.trim(),
+        streetAddress: streetAddress.trim(),
+        deliveryNote: deliveryNote.trim(),
+        items,
+        subtotal,
+        deliveryFee: DELIVERY_FEE,
+        total,
+        totalItems,
+        paymentMethod: getPaymentName(),
+        paymentStatus: getPaymentStatus(),
+        paymentDetails,
+        status: 'Processing',
+        ownershipReviewRequired: ownershipReviewItems.length > 0,
+        ownershipReviewItems,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }
 
       const batch = writeBatch(db)
 
-      // =====================================
-      // 8. MAIN CUSTOMER ORDER
-      // =====================================
-
-      const orderRef = doc(
-        db,
-        'orders',
-        newOrderNumber
-      )
-
-      batch.set(orderRef, {
-        id: newOrderNumber,
-
-        customerId: firebaseUser.uid,
-
-        customerName: form.fullName.trim(),
-        customerEmail: form.email.trim(),
-        customerPhone: form.phone.trim(),
-
-        address: deliveryAddress,
-        deliveryInstructions: form.instructions.trim(),
-
-        // ALL purchased products are saved here.
-        items: orderItems,
-
-        subtotal,
-        deliveryFee,
-        total,
-
-        payment,
-        paymentStatus,
-
-        status: 'Processing',
-
-        // Admin ownership review information.
-        ownershipReviewRequired:
-          ownershipReviewItems.length > 0,
-
-        ownershipReviewItems,
-
-        date: orderDate,
-        createdAt: serverTimestamp(),
-      })
-
-      // =====================================
-      // 9. INTERNAL FURNITURE STUDIO ORDER
-      // =====================================
+      const orderRef = doc(db, 'orders', orderNumberGenerated)
+      batch.set(orderRef, orderData)
 
       if (internalItems.length > 0) {
         const internalOrderRef = doc(
           db,
           'internalOrders',
-          newOrderNumber
+          orderNumberGenerated
         )
 
         batch.set(internalOrderRef, {
-          id: newOrderNumber,
-
-          customerId: firebaseUser.uid,
-
-          customerName: form.fullName.trim(),
-          customerEmail: form.email.trim(),
-          customerPhone: form.phone.trim(),
-
-          address: deliveryAddress,
-          deliveryInstructions: form.instructions.trim(),
-
+          ...orderData,
           items: internalItems,
-
-          subtotal: internalSubtotal,
-          deliveryFee,
-          total: internalSubtotal + deliveryFee,
-
-          payment,
-          paymentStatus,
-
-          status: 'Processing',
-
-          date: orderDate,
-          createdAt: serverTimestamp(),
+          sourceOrderId: orderNumberGenerated,
+          orderType: 'internal',
         })
       }
-
-      // =====================================
-      // 10. INDIVIDUAL EXTERNAL SELLER ORDERS
-      // =====================================
 
       for (const item of sellerItems) {
-        const sellerOrderRef = doc(
-          collection(db, 'sellerOrders')
-        )
+        const sellerOrderRef = doc(collection(db, 'sellerOrders'))
 
         batch.set(sellerOrderRef, {
-          orderId: newOrderNumber,
-
-          customerId: firebaseUser.uid,
-
+          ...orderData,
+          items: [item],
           sellerId: item.sellerId,
-          productId: item.id,
-
-          customer: form.fullName.trim(),
-          customerEmail: form.email.trim(),
-          customerPhone: form.phone.trim(),
-
-          address: deliveryAddress,
-
-          product: item.name,
-          image: item.image,
-
-          date: orderDate,
-
-          amount: item.itemTotal,
-          quantity: item.quantity,
-
-          status: 'Processing',
-
+          sourceOrderId: orderNumberGenerated,
+          orderType: 'external',
           createdAt: serverTimestamp(),
         })
       }
-
-      // =====================================
-      // 11. LOG ORDER INFORMATION
-      // =====================================
-
-      console.log(
-        'Submitting Furniture Studio order:',
-        {
-          orderNumber: newOrderNumber,
-          customerId: firebaseUser.uid,
-          totalItems: orderItems.length,
-          internalProducts: internalItems.length,
-          sellerProducts: sellerItems.length,
-          productsPendingOwnershipReview:
-            ownershipReviewItems.length,
-        }
-      )
-
-      // =====================================
-      // 12. SAVE ALL FIRESTORE WRITES
-      // =====================================
 
       await batch.commit()
 
-      // =====================================
-      // 13. SUCCESS - ONLY AFTER FIRESTORE SAVE
-      // =====================================
-
-      console.log(
-        'Order successfully saved to Firestore:',
-        newOrderNumber
-      )
-
-      setOrderNumber(newOrderNumber)
+      setOrderNumber(orderNumberGenerated)
+      setCompletedPaymentMethod(getPaymentName())
 
       clearCart()
 
-    } catch (error: unknown) {
-      console.error(
-        'FURNITURE STUDIO ORDER SAVE FAILED:',
-        error
-      )
-
-      const firebaseError = error as {
-        code?: string
-        message?: string
+      if (receiptPreview) {
+        URL.revokeObjectURL(receiptPreview)
       }
 
-      console.error(
-        'Firebase error code:',
-        firebaseError.code
-      )
+      setReceiptFile(null)
+      setReceiptPreview('')
+    } catch (err: any) {
+      console.error('Checkout error:', err)
 
-      console.error(
-        'Firebase error message:',
-        firebaseError.message
-      )
-
-      if (firebaseError.code === 'permission-denied') {
-        setSaveError(
-          'Firestore permission denied. Your security rules do not allow one or more order writes. Please check orders, internalOrders, and sellerOrders permissions.'
-        )
-      } else if (
-        firebaseError.code === 'unavailable'
-      ) {
-        setSaveError(
-          'Firebase is temporarily unavailable. Please check your internet connection and try again.'
-        )
-      } else if (
-        firebaseError.code === 'unauthenticated'
-      ) {
-        setSaveError(
-          'Your Firebase session has expired. Please log in again.'
+      if (err?.code === 'permission-denied') {
+        setError(
+          'Permission denied by Firestore. Your Firestore security rules must allow this customer to create the required order documents.'
         )
       } else {
-        setSaveError(
-          firebaseError.message ||
-          'Unable to save your order. Please try again.'
+        setError(
+          err?.message || 'Unable to place your order. Please try again.'
         )
       }
-
     } finally {
-      setIsSubmitting(false)
+      setLoading(false)
     }
   }
 
-  // =====================================
-  // ORDER SUCCESS SCREEN
-  // =====================================
-
   if (orderNumber) {
     return (
-      <main className="checkout-page">
-        <section className="checkout-success">
-
-          <div className="checkout-success-icon">
-            <CheckCircle2 size={58} />
+      <div className="checkout-page">
+        <div className="checkout-success">
+          <div className="success-icon">
+            <CheckCircle2 size={54} />
           </div>
-
-          <span className="checkout-eyebrow">
-            FURNITURE STUDIO
-          </span>
 
           <h1>Thank You for Your Order!</h1>
 
           <p>
-            Your order has been submitted successfully.
-            Thank you for choosing Furniture Studio.
+            Your Furniture Studio order has been received successfully.
           </p>
 
           <div className="success-order-number">
-            <span>Order Reference</span>
+            <span>Order Number</span>
             <strong>{orderNumber}</strong>
           </div>
 
           <div className="success-payment-info">
-            <span>Selected payment method</span>
-
+            <span>Payment Method</span>
+            <strong>{completedPaymentMethod}</strong>
+            <span>Payment Status</span>
             <strong>
-              {paymentMethod === 'cash'
-                ? 'Cash on Delivery'
-                : 'Online Payment (not yet activated)'}
+              {completedPaymentMethod === 'Cash on Delivery'
+                ? 'Pending'
+                : 'Pending Verification'}
             </strong>
           </div>
 
-          <p className="checkout-demo-note">
-            Your order has been saved to your Furniture Studio account.
-            No online payment has been processed.
+          <p className="success-message">
+            {completedPaymentMethod === 'Cash on Delivery'
+              ? 'Please prepare your payment when your furniture is delivered.'
+              : 'Your payment will be checked by our administrator. We will update your payment status after verification.'}
           </p>
 
-          <div className="checkout-success-actions">
-            <Link
-              to="/orders"
-              className="checkout-primary-button"
-            >
+          <div className="success-actions">
+            <Link to="/orders" className="checkout-primary-button">
               View My Orders
-              <ArrowRight size={18} />
             </Link>
 
-            <Link
-              to="/"
-              className="checkout-back-link"
-            >
-              Return to Home
+            <Link to="/shop" className="checkout-secondary-button">
+              Continue Shopping
             </Link>
           </div>
-
-        </section>
-      </main>
+        </div>
+      </div>
     )
   }
 
-  // =====================================
-  // EMPTY CART SCREEN
-  // =====================================
-
-  if (cartItems.length === 0) {
+  if (!cartItems.length) {
     return (
-      <main className="checkout-page">
-        <section className="checkout-empty">
+      <div className="checkout-page">
+        <div className="checkout-empty">
+          <div className="empty-icon">
+            <Truck size={42} />
+          </div>
 
-          <h1>Your cart is empty</h1>
+          <h2>Your Cart Is Empty</h2>
+          <p>Add some furniture products before proceeding to checkout.</p>
 
-          <p>
-            Add some furniture before proceeding to checkout.
-          </p>
-
-          <Link
-            to="/shop"
-            className="checkout-primary-button"
-          >
+          <Link to="/shop" className="checkout-primary-button">
             Explore Furniture
-            <ArrowRight size={18} />
           </Link>
-
-        </section>
-      </main>
+        </div>
+      </div>
     )
   }
-
-  // =====================================
-  // CHECKOUT PAGE
-  // =====================================
 
   return (
-    <main className="checkout-page">
-
+    <div className="checkout-page">
       <div className="checkout-container">
-
         <div className="checkout-heading">
+          <Link to="/shop" className="checkout-back-link">
+            <ArrowLeft size={17} />
+            Continue Shopping
+          </Link>
 
-          <span className="checkout-eyebrow">
-            COMPLETE YOUR PURCHASE
-          </span>
-
-          <h1>Checkout</h1>
-
-          <p>
-            Provide your details and delivery information
-            to complete your order.
-          </p>
-
+          <h1>Secure Checkout</h1>
+          <p>Complete your information to place your furniture order.</p>
         </div>
 
-        <div className="checkout-progress">
-
-          <div className="checkout-step completed">
-            <span>1</span>
-            <strong>Shopping Cart</strong>
-          </div>
-
-          <div className="checkout-progress-line" />
-
-          <div className="checkout-step active">
-            <span>2</span>
-            <strong>Checkout</strong>
-          </div>
-
-          <div className="checkout-progress-line" />
-
-          <div className="checkout-step">
-            <span>3</span>
-            <strong>Confirmation</strong>
-          </div>
-
-        </div>
-
-        <form
-          className="checkout-layout"
-          onSubmit={handleSubmit}
-        >
-
-          <div className="checkout-form-column">
-
-            {/* CUSTOMER INFORMATION */}
-
+        <div className="checkout-layout">
+          <main className="checkout-main">
             <section className="checkout-section">
-
-              <div className="checkout-section-heading">
-
-                <span className="checkout-section-icon">
-                  <CreditCard size={21} />
+              <div className="section-heading">
+                <span className="section-icon">
+                  <CreditCard size={20} />
                 </span>
 
                 <div>
                   <h2>Customer Information</h2>
                   <p>Enter your contact details.</p>
                 </div>
-
               </div>
 
-              <div className="checkout-fields">
+              <div className="checkout-form-grid">
+                <div className="checkout-field">
+                  <label>Full Name *</label>
+                  <input
+                    value={fullName}
+                    onChange={e => setFullName(e.target.value)}
+                    placeholder="Enter your full name"
+                  />
+                </div>
+
+                <div className="checkout-field">
+                  <label>Email Address *</label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    placeholder="example@email.com"
+                  />
+                </div>
 
                 <div className="checkout-field full-width">
-                  <label htmlFor="fullName">
-                    Full Name *
-                  </label>
-
+                  <label>Phone Number *</label>
                   <input
-                    id="fullName"
-                    name="fullName"
-                    value={form.fullName}
-                    onChange={handleChange}
-                    placeholder="Enter your full name"
-                    autoComplete="name"
-                    required
-                  />
-                </div>
-
-                <div className="checkout-field">
-                  <label htmlFor="email">
-                    Email Address *
-                  </label>
-
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    value={form.email}
-                    onChange={handleChange}
-                    placeholder="example@email.com"
-                    autoComplete="email"
-                    required
-                  />
-                </div>
-
-                <div className="checkout-field">
-                  <label htmlFor="phone">
-                    Phone Number *
-                  </label>
-
-                  <input
-                    id="phone"
-                    name="phone"
                     type="tel"
-                    value={form.phone}
-                    onChange={handleChange}
-                    placeholder="+251 9XX XXX XXX"
-                    autoComplete="tel"
-                    required
+                    value={phone}
+                    onChange={e => setPhone(e.target.value)}
+                    placeholder="09XXXXXXXX"
                   />
                 </div>
-
               </div>
-
             </section>
 
-            {/* DELIVERY ADDRESS */}
-
             <section className="checkout-section">
-
-              <div className="checkout-section-heading">
-
-                <span className="checkout-section-icon">
-                  <MapPin size={21} />
+              <div className="section-heading">
+                <span className="section-icon">
+                  <MapPin size={20} />
                 </span>
 
                 <div>
                   <h2>Delivery Address</h2>
-                  <p>
-                    Where should we deliver your furniture?
-                  </p>
+                  <p>Where should we deliver your furniture?</p>
                 </div>
-
               </div>
 
-              <div className="checkout-fields">
-
+              <div className="checkout-form-grid">
                 <div className="checkout-field">
-                  <label htmlFor="region">
-                    Region *
-                  </label>
-
+                  <label>Region *</label>
                   <input
-                    id="region"
-                    name="region"
-                    value={form.region}
-                    onChange={handleChange}
-                    placeholder="e.g. Central Ethiopia"
-                    autoComplete="address-level1"
-                    required
+                    value={region}
+                    onChange={e => setRegion(e.target.value)}
+                    placeholder="Enter region"
                   />
                 </div>
 
                 <div className="checkout-field">
-                  <label htmlFor="city">
-                    City / Town *
-                  </label>
-
+                  <label>City *</label>
                   <input
-                    id="city"
-                    name="city"
-                    value={form.city}
-                    onChange={handleChange}
-                    placeholder="Enter city or town"
-                    autoComplete="address-level2"
-                    required
+                    value={city}
+                    onChange={e => setCity(e.target.value)}
+                    placeholder="Enter city"
                   />
                 </div>
 
                 <div className="checkout-field">
-                  <label htmlFor="subCity">
-                    Sub-city / Area *
-                  </label>
-
+                  <label>Sub-City / Area</label>
                   <input
-                    id="subCity"
-                    name="subCity"
-                    value={form.subCity}
-                    onChange={handleChange}
-                    placeholder="Enter your area"
-                    required
+                    value={subCity}
+                    onChange={e => setSubCity(e.target.value)}
+                    placeholder="Enter sub-city or area"
                   />
                 </div>
 
                 <div className="checkout-field">
-                  <label htmlFor="street">
-                    Street / House Number *
-                  </label>
-
+                  <label>Street Address *</label>
                   <input
-                    id="street"
-                    name="street"
-                    value={form.street}
-                    onChange={handleChange}
-                    placeholder="Street or house number"
-                    autoComplete="street-address"
-                    required
+                    value={streetAddress}
+                    onChange={e => setStreetAddress(e.target.value)}
+                    placeholder="House number, street, landmark"
                   />
                 </div>
 
                 <div className="checkout-field full-width">
-                  <label htmlFor="landmark">
-                    Nearby Landmark
-                  </label>
-
-                  <input
-                    id="landmark"
-                    name="landmark"
-                    value={form.landmark}
-                    onChange={handleChange}
-                    placeholder="e.g. Near the main market"
-                  />
-                </div>
-
-                <div className="checkout-field full-width">
-                  <label htmlFor="instructions">
-                    Delivery Instructions
-
-                    <span className="optional-label">
-                      Optional
-                    </span>
-                  </label>
-
+                  <label>Delivery Instructions</label>
                   <textarea
-                    id="instructions"
-                    name="instructions"
-                    value={form.instructions}
-                    onChange={handleChange}
-                    placeholder="Tell our delivery team how to find your location or any special delivery instructions..."
-                    rows={4}
+                    value={deliveryNote}
+                    onChange={e => setDeliveryNote(e.target.value)}
+                    placeholder="Additional instructions for delivery (optional)"
+                    rows={3}
                   />
-
                 </div>
-
               </div>
-
             </section>
 
-            {/* PAYMENT METHOD */}
-
             <section className="checkout-section">
-
-              <div className="checkout-section-heading">
-
-                <span className="checkout-section-icon">
-                  <CreditCard size={21} />
+              <div className="section-heading">
+                <span className="section-icon">
+                  <Wallet size={20} />
                 </span>
 
                 <div>
                   <h2>Payment Method</h2>
-                  <p>Choose how you want to pay.</p>
+                  <p>Choose how you want to pay for your order.</p>
                 </div>
-
               </div>
 
               <div className="payment-options">
-
-                <label
+                <button
+                  type="button"
                   className={`payment-option ${
                     paymentMethod === 'cash' ? 'selected' : ''
                   }`}
+                  onClick={() => setPaymentMethod('cash')}
                 >
-
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="cash"
-                    checked={paymentMethod === 'cash'}
-                    onChange={() => setPaymentMethod('cash')}
-                  />
-
                   <span className="payment-option-icon">
-                    <Truck size={23} />
+                    <Truck size={22} />
                   </span>
 
                   <span className="payment-option-text">
                     <strong>Cash on Delivery</strong>
-                    <small>
-                      Pay when your furniture arrives.
-                    </small>
+                    <small>Pay when your order arrives.</small>
                   </span>
 
-                </label>
+                  <span className="payment-radio">
+                    {paymentMethod === 'cash' && <span />}
+                  </span>
+                </button>
 
-                <label
+                <button
+                  type="button"
                   className={`payment-option ${
-                    paymentMethod === 'online' ? 'selected' : ''
+                    paymentMethod === 'bank' ? 'selected' : ''
                   }`}
+                  onClick={() => setPaymentMethod('bank')}
                 >
-
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="online"
-                    checked={paymentMethod === 'online'}
-                    onChange={() => setPaymentMethod('online')}
-                  />
-
                   <span className="payment-option-icon">
-                    <CreditCard size={23} />
+                    <Building2 size={22} />
                   </span>
 
                   <span className="payment-option-text">
-                    <strong>Online Payment</strong>
-
-                    <small>
-                      Online payment integration will be activated later.
-                    </small>
+                    <strong>Bank Transfer</strong>
+                    <small>Transfer to a bank account manually.</small>
                   </span>
 
-                </label>
+                  <span className="payment-radio">
+                    {paymentMethod === 'bank' && <span />}
+                  </span>
+                </button>
 
+                <button
+                  type="button"
+                  className={`payment-option ${
+                    paymentMethod === 'telebirr' ? 'selected' : ''
+                  }`}
+                  onClick={() => setPaymentMethod('telebirr')}
+                >
+                  <span className="payment-option-icon">
+                    <Smartphone size={22} />
+                  </span>
+
+                  <span className="payment-option-text">
+                    <strong>Telebirr</strong>
+                    <small>Transfer using your Telebirr account.</small>
+                  </span>
+
+                  <span className="payment-radio">
+                    {paymentMethod === 'telebirr' && <span />}
+                  </span>
+                </button>
               </div>
 
+              {paymentMethod === 'bank' && (
+                <div className="payment-details-panel">
+                  <h3>Bank Transfer Instructions</h3>
+
+                  <p>
+                    Transfer the total amount to the Furniture Studio
+                    receiving account below.
+                  </p>
+
+                  <div className="checkout-field">
+                    <label>Select Your Bank</label>
+                    <select
+                      value={selectedBank}
+                      onChange={e => setSelectedBank(e.target.value)}
+                    >
+                      {ETHIOPIAN_BANKS.map(bank => (
+                        <option key={bank} value={bank}>
+                          {bank}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="receiving-account">
+                    <span>Business Name</span>
+                    <strong>{CBE_ACCOUNT.businessName}</strong>
+
+                    <span>Receiving Bank</span>
+                    <strong>{CBE_ACCOUNT.bankName}</strong>
+
+                    <span>Account Holder</span>
+                    <strong>{CBE_ACCOUNT.accountHolder}</strong>
+
+                    <span>Account Number</span>
+                    <div className="account-number-row">
+                      <strong>{CBE_ACCOUNT.accountNumber}</strong>
+                      <button
+                        type="button"
+                        onClick={copyAccountNumber}
+                        className="copy-account-button"
+                      >
+                        <Copy size={15} />
+                        {copied ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+
+                    <span>Amount to Transfer</span>
+                    <strong className="payment-amount">
+                      ETB {total.toLocaleString()}
+                    </strong>
+                  </div>
+
+                  <p className="payment-instruction">
+                    After transferring, enter your transaction/reference
+                    number below. The selected bank is the bank you use
+                    to make the transfer; the receiving account above is
+                    the Furniture Studio CBE account.
+                  </p>
+                </div>
+              )}
+
+              {paymentMethod === 'telebirr' && (
+                <div className="payment-details-panel">
+                  <h3>Telebirr Transfer Instructions</h3>
+
+                  <p>
+                    Open Telebirr and transfer the order amount to this
+                    Furniture Studio receiving number.
+                  </p>
+
+                  <div className="telebirr-account">
+                    <span>Furniture Studio Telebirr Number</span>
+                    <strong>{TELEBIRR_NUMBER}</strong>
+
+                    <span>Amount to Transfer</span>
+                    <strong className="payment-amount">
+                      ETB {total.toLocaleString()}
+                    </strong>
+                  </div>
+
+                  <p className="payment-instruction">
+                    After completing the transfer, enter your Telebirr
+                    transaction/reference number below.
+                  </p>
+                </div>
+              )}
+
+              {paymentMethod !== 'cash' && (
+                <div className="payment-verification-fields">
+                  <div className="checkout-field">
+                    <label>Transaction / Reference Number *</label>
+                    <input
+                      value={transactionId}
+                      onChange={e => setTransactionId(e.target.value)}
+                      placeholder="Enter your transaction ID"
+                    />
+                  </div>
+
+                  <div className="checkout-field">
+                    <label>Payment Receipt (Optional)</label>
+
+                    <label className="receipt-upload">
+                      <Upload size={19} />
+                      <span>
+                        {receiptFile
+                          ? receiptFile.name
+                          : 'Choose receipt image'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleReceiptChange}
+                      />
+                    </label>
+
+                    <small>
+                      Receipt preview only. This version does not upload
+                      the image to the server.
+                    </small>
+                  </div>
+
+                  {receiptPreview && (
+                    <div className="receipt-preview">
+                      <img src={receiptPreview} alt="Payment receipt preview" />
+                      <button
+                        type="button"
+                        onClick={removeReceipt}
+                        aria-label="Remove receipt"
+                      >
+                        <X size={17} />
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="verification-note">
+                    <ShieldCheck size={19} />
+                    <p>
+                      Your payment will remain Pending Verification until
+                      the Furniture Studio administrator checks the
+                      transaction.
+                    </p>
+                  </div>
+                </div>
+              )}
             </section>
 
-            {/* ERROR MESSAGE */}
-
-            {saveError && (
-              <div
-                role="alert"
-                className="checkout-save-error"
-              >
-                {saveError}
+            {error && (
+              <div className="checkout-error">
+                {error}
               </div>
             )}
 
-            <Link
-              to="/cart"
-              className="checkout-back-link"
-            >
-              <ArrowLeft size={17} />
-              Return to Shopping Cart
-            </Link>
-
-          </div>
-
-          {/* ORDER SUMMARY */}
-
-          <aside className="checkout-summary">
-
-            <div className="checkout-summary-heading">
-              <h2>Your Order</h2>
-              <span>{totalItems} items</span>
-            </div>
-
-            <div className="checkout-summary-products">
-
-              {cartItems.map((item) => (
-
-                <article
-                  className="checkout-summary-product"
-                  key={item.product.id}
-                >
-
-                  <div className="checkout-product-image">
-
-                    <img
-                      src={item.product.image}
-                      alt={item.product.name}
-                    />
-
-                    <span>{item.quantity}</span>
-
-                  </div>
-
-                  <div className="checkout-product-details">
-
-                    <h3>{item.product.name}</h3>
-
-                    <p>{item.product.category}</p>
-
-                    <strong>
-                      {formatPrice(
-                        item.product.price * item.quantity
-                      )}
-                    </strong>
-
-                  </div>
-
-                </article>
-
-              ))}
-
-            </div>
-
-            <div className="checkout-summary-divider" />
-
-            <div className="checkout-total-row">
-              <span>Subtotal</span>
-              <strong>{formatPrice(subtotal)}</strong>
-            </div>
-
-            <div className="checkout-total-row">
-              <span>Delivery Fee</span>
-              <strong>{formatPrice(deliveryFee)}</strong>
-            </div>
-
-            <div className="checkout-summary-divider" />
-
-            <div className="checkout-grand-total">
-              <span>Total Amount</span>
-              <strong>{formatPrice(total)}</strong>
-            </div>
-
             <button
-              type="submit"
-              className="checkout-place-order"
-              disabled={isSubmitting}
+              type="button"
+              className="place-order-button"
+              onClick={handlePlaceOrder}
+              disabled={loading}
             >
-              {isSubmitting ? 'Saving Order...' : 'Place Order'}
-              <ArrowRight size={19} />
+              {loading ? (
+                'Processing Order...'
+              ) : (
+                <>
+                  Place Order
+                  <ArrowRight size={19} />
+                </>
+              )}
             </button>
 
-            <div className="checkout-security">
-              <ShieldCheck size={19} />
-              <span>
-                Your information is handled securely.
-              </span>
-            </div>
+            <p className="checkout-secure-note">
+              <ShieldCheck size={15} />
+              Your order information is submitted securely.
+            </p>
+          </main>
 
-            <div className="checkout-delivery-note">
-              <Truck size={19} />
-              <span>
-                Delivery fee shown is a demonstration estimate.
-              </span>
-            </div>
+          <aside className="checkout-sidebar">
+            <div className="order-summary-card">
+              <h2>Order Summary</h2>
 
+              <p className="summary-items-count">
+                {totalItems} item(s) in your cart
+              </p>
+
+              <div className="summary-products">
+                {cartItems.map((item: any, index: number) => {
+                  const product = item.product || {}
+
+                  return (
+                    <div
+                      className="summary-product"
+                      key={product.id || index}
+                    >
+                      <div className="summary-product-image">
+                        {product.image ? (
+                          <img
+                            src={product.image}
+                            alt={product.name || 'Furniture'}
+                          />
+                        ) : (
+                          <div className="summary-image-placeholder">
+                            <Building2 size={20} />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="summary-product-info">
+                        <strong>{product.name || 'Furniture product'}</strong>
+                        <span>Qty: {item.quantity}</span>
+                        <b>
+                          ETB{' '}
+                          {(
+                            Number(product.price || 0) *
+                            Number(item.quantity || 1)
+                          ).toLocaleString()}
+                        </b>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className="summary-divider" />
+
+              <div className="summary-row">
+                <span>Subtotal</span>
+                <strong>ETB {subtotal.toLocaleString()}</strong>
+              </div>
+
+              <div className="summary-row">
+                <span>Delivery Fee</span>
+                <strong>ETB {DELIVERY_FEE.toLocaleString()}</strong>
+              </div>
+
+              <div className="summary-divider" />
+
+              <div className="summary-total-row">
+                <span>Total</span>
+                <strong>ETB {total.toLocaleString()}</strong>
+              </div>
+
+              <div className="summary-delivery-note">
+                <Truck size={18} />
+                <span>Delivery fee is included in your total.</span>
+              </div>
+            </div>
           </aside>
-
-        </form>
-
+        </div>
       </div>
-
-    </main>
+    </div>
   )
 }
 
